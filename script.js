@@ -525,64 +525,41 @@ if (selection._grenadeEntity) {
 	});
 }
 
-function showItemPickupWindow(x, y) {
-	const activeEnt = getActivePlayerEntity();
-	const itemsAtLocation = helper.itemsAt(x, y);
-	const grenadesAtLocation = allEnemies.filter(e => helper.isGrenadeEntity(e) && e.hp > 0 && e.x === x && e.y === y);
-	if (itemsAtLocation.length === 0 && grenadesAtLocation.length === 0) return;
-
-	// Build display list, grouping stackable consumables
-	const windowItems = [];
-	const processedItems = new Set();
-
-	itemsAtLocation.forEach(item => {
-		if (processedItems.has(item.id)) return;
-		const itemDef = getItemDef(item);
-		if (itemDef.type === "consumable") {
-			const sameTypeItems = itemsAtLocation.filter(i => i.itemType === item.itemType && !processedItems.has(i.id));
-			sameTypeItems.forEach(i => processedItems.add(i.id));
-			let displayText = getItemLabel(item);
-			if (sameTypeItems.length > 1) displayText = `${displayText} (x${sameTypeItems.length})`;
-			windowItems.push({ text: displayText, itemType: item.itemType, items: sameTypeItems, count: sameTypeItems.length, isStackable: true });
-		} else {
-			processedItems.add(item.id);
-			const ammoText = (itemDef.slot === "weapon" && itemDef.maxAmmo !== undefined && itemDef.maxAmmo !== Infinity)
-				? ` [${item.currentAmmo !== undefined ? item.currentAmmo : itemDef.maxAmmo}/${itemDef.maxAmmo}]`
-				: '';
-			windowItems.push({ text: getItemLabel(item) + ammoText, itemType: item.itemType, items: [item], count: 1, isStackable: false });
-		}
+function pickupEntries(x, y) {
+	const groups = new Map();
+	helper.itemsAt(x, y).forEach(i => {
+		const k = getItemDef(i).type === "consumable" ? i.itemType : i.id;
+		groups.set(k, (groups.get(k) || []).concat(i));
 	});
+	return [...groups.values()].map(items => ({ itemType: items[0].itemType, items, count: items.length, item: Object.assign({}, items[0], {quantity: items.length}) }))
+		.concat(allEnemies.filter(g => helper.isGrenadeEntity(g) && g.hp > 0 && g.x === x && g.y === y).map(g => ({
+			itemType: 'grenade', items: [], count: 1, _grenadeEntity: g,
+			item: { itemType: 'grenade', isLive: helper.hasTrait(g, 'active'), turnsRemaining: g.turnsRemaining }
+		})));
+}
 
-	grenadesAtLocation.forEach(g => {
-		windowItems.push({
-			text: `LIVE Grenade (${g.turnsRemaining} turns left)`,
-			itemType: 'grenade', items: [], count: 1, isStackable: false, _grenadeEntity: g
-		});
-	});
-
-	// Auto-pickup when there's only one distinct item stack/type
-	if (windowItems.length === 1) {
-		_doPickupItems(activeEnt, windowItems);
-		if (adjacentSelect) adjacentSelect = null;
+function showItemPickupWindow(x, y, examineOnly) {
+	const entries = pickupEntries(x, y);
+	if (!entries.length) return;
+	if (entries.length === 1) {
+		_doPickupItems(getActivePlayerEntity(), entries);
 		update();
 		return;
 	}
-
-	WindowSystem.openSelectionWindow({
-		title: `Items at (${x}, ${y})`,
-		width: 400,
-		height: Math.min(500, 100 + windowItems.length * 35),
-		items: windowItems,
-		confirmLabel: "Take Items",
-		onConfirm: function(selectedItems) {
-			_doPickupItems(activeEnt, selectedItems);
-			if (adjacentSelect) adjacentSelect = null;
-		},
-		onCancel: function() {
-			console.log("Cancelled item pickup");
-			if (adjacentSelect) adjacentSelect = null;
-		}
-	});
+	const T = winTileSize(), pad = 20, title = "Items that are here:";
+	const lines = WindowSystem.itemLines(title, entries.map(e => e.item));
+	const cols = Math.min(entries.length, INVENTORY_COLS);
+	const rows = Math.ceil(entries.length / cols);
+	const textH = lines.length * 20 + 10 + INV_NAME_BUFFER;
+	const win = { isPickup: true, examineOnly, title, barTitle: "ITEMS", tileX: x, tileY: y, padding: pad,
+		width: Math.max(cols * T, ...lines.map(l => l.length * 9), WindowSystem.closeHint.length * 8) + pad * 2, height: textH + rows * T + pad * 2 + 20 };
+	win.x = (c.width - win.width) / 2;
+	win.y = (c.height - win.height) / 2;
+	win.gridX = win.x + pad;
+	win.gridY = win.y + pad + textH;
+	win.barY = win.gridY - 6;
+	win.cols = cols;
+	WindowSystem.open(win);
 }
 
 // Right-click context menu for an inventory slot. // should be in input.js with the rest of them TBQH
@@ -605,12 +582,7 @@ function showInventoryContextMenu(slotIdx, event) {
 			text: "(e) Examine",
 			key: "e",
 			action: function() {
-				const stub = Object.assign({}, item, {
-					x: activeEnt.x,
-					y: activeEnt.y,
-					_fromInventory: true
-				});
-				WindowSystem.showExamineWindow(stub);
+				WindowSystem.showExamineWindow(Object.assign({}, item, { x: activeEnt.x, y: activeEnt.y }));
 			}
 		},
 		{

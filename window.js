@@ -9,192 +9,92 @@ function winTileSize() {
 }
 
 var WindowSystem = {
-    getItemLabel: function(index) {
-        if (index < 26) return String.fromCharCode(97 + index);
-        else if (index < 52) return String.fromCharCode(65 + (index - 26));
-        else if (index < 62) return String.fromCharCode(48 + (index - 52));
-        return "?";
-    },
+    closeHint: "Press ESC or click outside to close",
 
-    getIndexFromKey: function(key) {
-        if (!key || key.length !== 1) return -1;
-        const code = key.charCodeAt(0);
-        if (code >= 97 && code <= 122) return code - 97;
-        if (code >= 65 && code <= 90) return 26 + (code - 65);
-        if (code >= 48 && code <= 57) return 52 + (code - 48);
-        return -1;
-    },
-
-    toggleSelect: function(win, i) {
-        if (win.items[i].disabled) return;
-        if (win.selectedIndices.has(i)) {
-            win.selectedIndices.delete(i);
-        } else {
-            if (!win.multiSelect) win.selectedIndices.clear();
-            if (win.maxSelect && win.selectedIndices.size >= win.maxSelect) return;
-            win.selectedIndices.add(i);
-        }
-        update();
-    },
-
-    openSelectionWindow: function(config) {
-        const win = {
-            title: config.title || "Select",
-            x: 0, y: 0,
-            width: config.width || 400,
-            height: config.height || 300,
-            items: config.items || [],
-            selectedIndices: config.preSelectedIndices
-                ? new Set(config.preSelectedIndices)
-                : new Set(),
-            hoveredIndex: 0,
-            onConfirm: config.onConfirm || null,
-            onCancel: config.onCancel || null,
-            itemHeight: 30,
-            headerHeight: 0,
-            footerHeight: 40,
-            padding: 10,
-            isExamineWindow: false,
-            entity: null,
-            confirmLabel: config.confirmLabel || "OK",
-            multiSelect: config.multiSelect !== false,
-            maxSelect: config.maxSelect || 0,
-            allowEmpty: !!config.allowEmpty
-        };
-        win.x = (c.width - win.width) / 2;
-        win.y = (c.height - win.height) / 2;
-        this.open(win);
-    },
-
-    create: function(config) {
-        const window = {
-            title: config.title || "Window",
-            x: config.x || 100,
-            y: config.y || 100,
-            width: config.width || 300,
-            height: config.height || 200,
-            items: config.items || [],
-            selectedIndices: new Set(),
-            hoveredIndex: 0,
-            onConfirm: config.onConfirm || null,
-            onCancel: config.onCancel || null,
-            itemHeight: 30,
-            headerHeight: 0,
-            footerHeight: 40,
-            padding: 10,
-            isExamineWindow: config.isExamineWindow || false,
-            entity: config.entity || null,
-            confirmLabel: "Take Items",
-            multiSelect: true
-        };
-        window.x = (c.width - window.width) / 2;
-        window.y = (c.height - window.height) / 2;
-        return window;
-    },
-
-    open: function(window) {
-        activeWindow = window;
+    open: function(win) {
+        win.parent = activeWindow;
+        activeWindow = win;
         update();
     },
 
     close: function() {
-        activeWindow = null;
+        activeWindow = activeWindow?.parent || null;
         isAiming = false;
         update();
     },
 
-    draw: function() {
-        if (!activeWindow) {
-            if (activeContextMenu) this.drawContextMenu();
-            return;
-        }
+    draw: function(win = activeWindow) {
+        if (win) {
+            if (win.parent) this.draw(win.parent);
 
-        const win = activeWindow;
+            ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.fillRect(0, 0, c.width, c.height);
 
-        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-        ctx.fillRect(0, 0, c.width, c.height);
-
-        if (!win.isExamineWindow) {
-            ctx.fillStyle = "#000000";
-            ctx.fillRect(win.x, win.y, win.width, win.height);
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(win.x, win.y, win.width, win.height);
-        }
-
-        if (win.isExamineWindow) {
-            this.drawExamineWindow(win);
-        } else if (win.isTraitsWindow) {
-            this.drawTraitsWindow(win);
-        } else {
-            this.drawSelectionWindow(win);
-        }
-
-        if (activeContextMenu) this.drawContextMenu();
-    },
-
-    drawSelectionWindow: function(win) {
-        const contentY = win.y + win.headerHeight;
-
-        ctx.textAlign = "left";
-        ctx.font = "14px monospace";
-
-        for (let i = 0; i < win.items.length; i++) {
-            const item = win.items[i];
-            const itemY = contentY + win.padding + i * win.itemHeight;
-
-            let bgColor = "#000000";
-            if (win.selectedIndices.has(i)) bgColor = "#004400";
-            else if (i === win.hoveredIndex) bgColor = "#333333";
-
-            ctx.fillStyle = bgColor;
-            ctx.fillRect(win.x + win.padding, itemY, win.width - win.padding * 2, win.itemHeight);
-
-            ctx.strokeStyle = win.selectedIndices.has(i) ? "#00ff00" : "#666666";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(win.x + win.padding, itemY, win.width - win.padding * 2, win.itemHeight);
-
-            const checkboxX = win.x + win.padding + 5;
-            const checkboxY = itemY + 7;
-            const checkboxSize = 16;
-
-            ctx.strokeStyle = item.disabled ? "#555555" : "#ffffff";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(checkboxX, checkboxY, checkboxSize, checkboxSize);
-
-            if (win.selectedIndices.has(i)) {
-                ctx.fillStyle = "#00ff00";
-                ctx.fillRect(checkboxX + 3, checkboxY + 3, checkboxSize - 6, checkboxSize - 6);
+            if (!win.isExamineWindow) {
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(win.x, win.y, win.width, win.height);
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(win.x, win.y, win.width, win.height);
             }
 
-            const label = this.getItemLabel(i);
-            ctx.fillStyle = item.disabled ? "#666666" : "#ffffff";
-            ctx.font = "14px monospace";
-            ctx.fillText("(" + label + ") " + item.text, checkboxX + checkboxSize + 10, itemY + 20);
+            win.cells = [];
+            if (win.isExamineWindow) this.drawExamineWindow(win);
+            else if (win.isTraitsWindow) this.drawTraitsWindow(win);
+            else this.drawPickupWindow(win);
+
+            const T = winTileSize();
+            win.cells.forEach((cell, i) => {
+                canvas.itemSlot(cell.item, cell.x, cell.y, T);
+                ctx.strokeStyle = i === win.hoverCell ? "rgba(255, 255, 0, 1)" : "#ffffff";
+                ctx.lineWidth = i === win.hoverCell ? 2 : 1;
+                ctx.strokeRect(cell.x + 0.5, cell.y + 0.5, T - 1, T - 1);
+            });
+
+            if (!win.isTraitsWindow) {
+                ctx.fillStyle = "#888888";
+                ctx.font = "12px monospace";
+                ctx.textAlign = "center";
+                ctx.fillText(this.closeHint, win.x + win.width / 2, win.y + win.height - 12);
+            }
+
+            if (win.barY) canvas.itemTitle(win.cells[win.hoverCell]?.item, null, win.x + win.padding, win.barY, win.width - win.padding * 2, win.barTitle);
         }
 
-        const footerY = win.y + win.height - win.footerHeight;
-        const buttonWidth = 100;
-        const buttonHeight = 25;
-        const buttonY = footerY + 8;
-        const confirmX = win.x + win.width - buttonWidth - 110;
-        const cancelX = win.x + win.width - buttonWidth - 10;
+        if (activeContextMenu && win === activeWindow) this.drawContextMenu();
+    },
 
-        ctx.fillStyle = (win.selectedIndices.size > 0 || win.allowEmpty) ? "#00aa00" : "#333333";
-        ctx.fillRect(confirmX, buttonY, buttonWidth, buttonHeight);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(confirmX, buttonY, buttonWidth, buttonHeight);
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.fillText(win.confirmLabel || "OK", confirmX + buttonWidth / 2, buttonY + 17);
+    itemLines: function(header, items) {
+        return [header].concat(items.map(item => {
+            const itemDef = getItemDef(item);
+            let itemText = "  - " + getItemLabel(item);
+            if (item.quantity > 1) itemText += " (x" + item.quantity + ")";
+            if (itemDef.maxAmmo !== undefined && itemDef.maxAmmo !== Infinity) {
+                itemText += " [" + (item.currentAmmo !== undefined ? item.currentAmmo : itemDef.maxAmmo) + "/" + itemDef.maxAmmo + "]";
+            }
+            return itemText;
+        }));
+    },
 
-        ctx.fillStyle = "#aa0000";
-        ctx.fillRect(cancelX, buttonY, buttonWidth, buttonHeight);
-        ctx.strokeStyle = "#ffffff";
-        ctx.strokeRect(cancelX, buttonY, buttonWidth, buttonHeight);
+    // Adds cells ({x, y, item, ...}) in a grid; returns rows used.
+    layoutCells: function(win, cells, x, y, cols) {
+        const T = winTileSize();
+        cells.forEach((cell, i) => win.cells.push(Object.assign({ x: x + (i % cols) * T, y: y + ((i / cols) | 0) * T }, cell)));
+        return Math.ceil(cells.length / cols);
+    },
+
+    cellAt: function(mouseX, mouseY) {
+        const T = winTileSize();
+        return activeContextMenu ? null : activeWindow?.cells?.find(c => mouseX >= c.x && mouseX < c.x + T && mouseY >= c.y && mouseY < c.y + T);
+    },
+
+    drawPickupWindow: function(win) {
+        const entries = pickupEntries(win.tileX, win.tileY);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText("Cancel", cancelX + buttonWidth / 2, buttonY + 17);
+        ctx.font = "14px monospace";
+        ctx.textAlign = "left";
+        this.itemLines(win.title, entries.map(e => e.item)).forEach((text, i) => ctx.fillText(text, win.x + win.padding, win.y + win.padding + 14 + i * 20));
+        this.layoutCells(win, entries, win.gridX, win.gridY, win.cols);
     },
 
     handleClick: function(mouseX, mouseY) {
@@ -203,89 +103,33 @@ var WindowSystem = {
 
         const win = activeWindow;
 
-        if (win.isExamineWindow || win.isTraitsWindow) {
-            if (mouseX < win.x || mouseX > win.x + win.width ||
-                mouseY < win.y || mouseY > win.y + win.height) {
-                this.close();
-                return true;
-            }
-            if (win.isTraitsWindow) this.toggleTrait(win, this.traitSlotAt(win, mouseX, mouseY));
-            return true;
-        }
-
-        const footerY = win.y + win.height - win.footerHeight;
-        const buttonWidth = 100;
-        const buttonHeight = 25;
-        const buttonY = footerY + 8;
-        const confirmX = win.x + win.width - buttonWidth - 110;
-        const cancelX = win.x + win.width - buttonWidth - 10;
-
-        if (mouseX >= confirmX && mouseX <= confirmX + buttonWidth &&
-            mouseY >= buttonY && mouseY <= buttonY + buttonHeight &&
-            (win.selectedIndices.size > 0 || win.allowEmpty)) {
-            this.confirm();
-            return true;
-        }
-
-        if (mouseX >= cancelX && mouseX <= cancelX + buttonWidth &&
-            mouseY >= buttonY && mouseY <= buttonY + buttonHeight) {
-            this.cancel();
-            return true;
-        }
-
         if (mouseX < win.x || mouseX > win.x + win.width ||
             mouseY < win.y || mouseY > win.y + win.height) {
-            this.cancel();
+            this.close();
             return true;
         }
-
-        const contentY = win.y + win.headerHeight;
-
-        for (let i = 0; i < win.items.length; i++) {
-            const itemY = contentY + win.padding + i * win.itemHeight;
-
-            if (mouseX >= win.x + win.padding &&
-                mouseX <= win.x + win.width - win.padding &&
-                mouseY >= itemY &&
-                mouseY <= itemY + win.itemHeight) {
-
-                this.toggleSelect(win, i);
-                return true;
-            }
-        }
-
+        if (win.isTraitsWindow) this.toggleTrait(win, this.traitSlotAt(win, mouseX, mouseY));
+        const cell = this.cellAt(mouseX, mouseY);
+        if (win.isPickup && !win.examineOnly && cell) this.grab(cell);
         return true;
+    },
+
+    grab: function(cell) {
+        _doPickupItems(getActivePlayerEntity(), [cell]);
+        if (pickupEntries(activeWindow.tileX, activeWindow.tileY).length) update();
+        else this.close();
     },
 
     handleMouseMove: function(mouseX, mouseY) {
         if (activeContextMenu) return this.handleContextMenuMove(mouseX, mouseY);
         if (!activeWindow) return false;
-
         const win = activeWindow;
-
-        if (win.traitGrid) {
-            this.setTraitHover(win, this.traitSlotAt(win, mouseX, mouseY));
-            return true;
+        if (win.traitGrid) this.setTraitHover(win, this.traitSlotAt(win, mouseX, mouseY));
+        const i = win.cells.indexOf(this.cellAt(mouseX, mouseY));
+        if (i !== win.hoverCell) {
+            win.hoverCell = i;
+            update();
         }
-
-        const contentY = win.y + win.headerHeight;
-
-        win.hoveredIndex = -1;
-
-        for (let i = 0; i < win.items.length; i++) {
-            const itemY = contentY + win.padding + i * win.itemHeight;
-
-            if (mouseX >= win.x + win.padding &&
-                mouseX <= win.x + win.width - win.padding &&
-                mouseY >= itemY &&
-                mouseY <= itemY + win.itemHeight) {
-                win.hoveredIndex = i;
-                update();
-                return true;
-            }
-        }
-
-        update();
         return true;
     },
 
@@ -294,20 +138,10 @@ var WindowSystem = {
         if (!activeWindow) return false;
 
         const win = activeWindow;
-
-        if (win.isExamineWindow) {
-            if (event.keyCode === 27 && event.type === 'keydown') {
-                event.preventDefault();
-                this.close();
-                return true;
-            }
-            event.preventDefault();
-            return true;
-        }
+        event.preventDefault();
+        if (event.type !== 'keydown') return true;
 
         if (win.isTraitsWindow) {
-            event.preventDefault();
-            if (event.type !== 'keydown') return true;
             const d = {37: [-1, 0], 38: [0, -1], 39: [1, 0], 40: [0, 1]}[event.keyCode];
             if (d) {
                 const s = win.hoveredIndex;
@@ -316,75 +150,10 @@ var WindowSystem = {
                     ((((s / C) | 0) + d[1] + R) % R) * C + (s % C + d[0] + C) % C);
             } else if (event.keyCode === 13) {
                 this.toggleTrait(win, win.hoveredIndex);
-            } else if (event.keyCode === 27) {
-                this.close();
-            }
-            return true;
-        }
-
-        if (event.type === 'keydown' && event.key && event.key.length === 1) {
-            const index = this.getIndexFromKey(event.key);
-            if (index >= 0 && index < win.items.length) {
-                event.preventDefault();
-                this.toggleSelect(win, index);
-                win.hoveredIndex = index;
-                update();
-                return true;
             }
         }
-
-        if (event.type !== 'keydown') return false;
-
-        if (event.keyCode === 38) {
-            event.preventDefault();
-            if (win.hoveredIndex > 0) { win.hoveredIndex--; update(); }
-            return true;
-        }
-
-        if (event.keyCode === 40) {
-            event.preventDefault();
-            if (win.hoveredIndex < win.items.length - 1) { win.hoveredIndex++; update(); }
-            else if (win.hoveredIndex === -1 && win.items.length > 0) { win.hoveredIndex = 0; update(); }
-            return true;
-        }
-
-        if (event.keyCode === 13) {
-            event.preventDefault();
-            this.confirm();
-            return true;
-        }
-
-        if (event.keyCode === 27) {
-            event.preventDefault();
-            this.cancel();
-            return true;
-        }
-
-        if (event.keyCode === 32) {
-            event.preventDefault();
-            if (win.hoveredIndex >= 0) this.toggleSelect(win, win.hoveredIndex);
-            return true;
-        }
-
-        event.preventDefault();
+        if (event.keyCode === 27) this.close();
         return true;
-    },
-
-    confirm: function() {
-        if (!activeWindow) return;
-        const win = activeWindow;
-        if (win.onConfirm && (win.selectedIndices.size > 0 || win.allowEmpty)) {
-            const selectedItems = Array.from(win.selectedIndices).map(i => win.items[i]);
-            win.onConfirm(selectedItems, win.selectedIndices);
-        }
-        this.close();
-    },
-
-    cancel: function() {
-        if (!activeWindow) return;
-        const win = activeWindow;
-        if (win.onCancel) win.onCancel();
-        this.close();
     },
 
     isOpen: function() {
@@ -648,150 +417,16 @@ var WindowSystem = {
     },
 
     drawExamineWindow: function(win) {
-        if (!win.entity) return;
-
         const entity = win.entity;
-        const spriteSize = winTileSize() * 2;
+        const T = winTileSize();
+        const spriteSize = T * 2;
         const LINE_HEIGHT = 20;
         const HEADER_HEIGHT = spriteSize + 80;
         const FOOTER_HEIGHT = 30;
-
-        if (entity.type) {
-            win.items = [];
-            switch (entity.type) {
-                case "wall":
-                    win.items.push({ text: "A solid wall, blocks sight & attacks." });
-                    win.items.push({ text: ""});
-                    if (!entity.permanent) win.items.push({ text: "It can be destroyed by explosions." });
-                    break;
-                case "glass":
-                    win.items.push({ text: "Clear glass, can be seen & attacked through." });
-                    win.items.push({ text: ""});
-                    if (!entity.permanent) win.items.push({ text: "Becomes damaged, then breaks." });
-                    break;
-                case "water":
-                    win.items.push({ text: "Waist high water, difficult to move through." });
-                    win.items.push({ text: ""});
-                    win.items.push({ danger: true, text: "Movement range -50%" });
-                    break;
-                case "pit":
-                    win.items.push({ text: "A deep pit in the ground, cannot be walked over." });
-                    win.items.push({ text: ""});
-                    win.items.push({ danger: true, text: "Items dropped into pits disappear!" });
-                    break;
-                case "fire":
-                    win.items.push({ text: "Blazing flames, walk carefully!" });
-                    win.items.push({ text: ""});
-                    win.items.push({ danger: true, text: 'Moving through fire inflicts "Fire" status effect.' });
-                    win.items.push({ danger: true, text: "Entities on fire take " + fireDamage + "DMG at end of turn."});
-                    if (!entity.permanent) {
-                        win.items.push({ text: ""});
-                        win.items.push({ text: "1 in 15 chance tile despawns at end of turn." });
-                        win.items.push({ text: '1 in 3 chance to remove "Fire" status effect.' });
-                    }
-                    break;
-                case "door":
-                    win.items.push({ text: "A wooden door. It is " + (entity.open ? "open." : "closed.") });
-                    win.items.push({ text: ""});
-                    win.items.push({ text: "Blocks sight when closed." });
-                    if (!entity.permanent) win.items.push({ text: "Becomes damaged, then breaks."});
-                    break;
-				case "grave":
-					win.items.push({ text: "The gravestone of a fallen player..." });
-					win.items.push({ text: ""});
-					if (!entity.permanent) win.items.push({ text: "It can be destroyed by explosions." });
-					break;
-				case "shield":
-					win.items.push({ text: "An entity's shield. blocks sight & attacks."});
-					win.items.push({ text: ""});
-					win.items.push({ text: "It can be destroyed by explosions." });
-					break;
-            }
-            if (entity.permanent) win.items.push({ danger: true, text: "It is permanent and cannot be destroyed." });
-            if (entity.locked) win.items.push({ danger: true, text: "It is locked." });
-        } else if (entity.itemType) {
-            win.items = [];
-            const itemsAtLocation = entity._fromInventory ? [entity] : helper.itemsAt(entity.x, entity.y);
-            const grouped = {};
-            itemsAtLocation.forEach(item => {
-                const name = getItemLabel(item);
-                grouped[name] = (grouped[name] || 0) + 1;
-            });
-            for (const [name, count] of Object.entries(grouped)) {
-                win.items.push({ text: "- " + name + (count > 1 ? " (x" + count + ")" : "") });
-            }
-            const distinctTypes = [...new Set(itemsAtLocation.map(i => i.itemType))];
-            if (distinctTypes.length <= 1) {
-                const weaponItem   = itemsAtLocation.find(item => weaponsData[item.itemType]);
-                const equipItem_   = itemsAtLocation.find(item => equipmentData[item.itemType]);
-                const consumeItem  = itemsAtLocation.find(item => consumablesData[item.itemType]);
-
-                let effectsStr = '';
-                let singleItemDef;
-
-                if (weaponItem) {
-                    singleItemDef = getItemDef(weaponItem);
-					
-					effectsStr = singleItemDef.effects.filter(e => !e.stat.startsWith('hit_')).map(e => (e.value <= 0 ? '' : '+') + e.value + ' ' + e.stat.replace('_', ' ')).join(', ');
-					
-					if (effectsStr) win.items.push({ text: effectsStr });
-					effectsStr = singleItemDef.effects.filter(e => e.stat.startsWith('hit_')).map(e => (e.value <= 0 ? '' : '+') + e.value + '% Hit(' + e.stat.replace('hit_', '') + ')').join(', ');
-				} else if (consumeItem) {
-                    singleItemDef = getItemDef(consumeItem);
-                    if (singleItemDef.effect === "grenade") {
-                        effectsStr = `Damage: ${singleItemDef.damage}, Radius: ${singleItemDef.damageRadius}, Fuse: ${singleItemDef.fuse} turns`;
-                    } else if (singleItemDef.effect === "key") {
-                        effectsStr = "Use to unlock or lock a door, once per key.";
-                    } else {
-                        effectsStr = `${singleItemDef.effect}: ${singleItemDef.value}`;
-                    }
-                } else if (equipItem_) {
-                    singleItemDef = getItemDef(equipItem_);
-                    if (singleItemDef.effects) {
-						//effectsStr = singleItemDef.effects.map(e => (e.stat.startsWith('hit_') ? '' : '+') + e.value + ' ' + e.stat.replace('_', ' ')).join(', ');                    
-						effectsStr = singleItemDef.effects.filter(e => !e.stat.startsWith('hit_')).map(e => (e.value <= 0 ? '' : '+') + e.value + ' ' + e.stat.replace('_', ' ')).join(', ');
-
-						if (effectsStr) win.items.push({ text: effectsStr });
-						effectsStr = singleItemDef.effects.filter(e => e.stat.startsWith('hit_')).map(e => (e.value <= 0 ? '' : '+') + e.value + '% Hit(' + e.stat.replace('hit_', '') + ')').join(', ');
-					}
-                }
-
-                if (effectsStr) win.items.push({ text: effectsStr });
-                if (singleItemDef) {
-                    if (singleItemDef.maxAmmo !== undefined && singleItemDef.maxAmmo !== Infinity) {
-                        const droppedAmmo = (weaponItem || equipItem_) ? itemsAtLocation.find(i => i.currentAmmo !== undefined)?.currentAmmo : undefined;
-                        const displayAmmo = droppedAmmo !== undefined ? droppedAmmo : singleItemDef.maxAmmo;
-                        win.items.push({ text: `Ammo: ${displayAmmo}/${singleItemDef.maxAmmo}` });
-                    }
-                    if (singleItemDef.maxAmmo === Infinity) win.items.push({ text: "Infinite ammo, does not reload." });
-                    if (singleItemDef.areaRadius)   win.items.push({ text: `Radius: ${singleItemDef.areaRadius}` });
-                    if (singleItemDef.burst)         win.items.push({ text: `Burst Fire: ${singleItemDef.burst}` });
-                    if (weaponItem)                  win.items.push({ text: `Attack type: ${singleItemDef.aimStyle}` });
-                    if (singleItemDef.traits?.length) {
-                        win.items.push({ text: "" });
-                        win.items.push({ text: "TRAITS: " });
-                        if (!win.traitGrid) {
-                            const keys = Object.keys(TRAIT_SPRITE_MAP).filter(k => singleItemDef.traits.includes(k));
-                            win.traitGrid = { x: 0, y: 0, cols: keys.length, rows: 1, keys };
-                            win.hoveredIndex = -1;
-                            win.tooltip = null;
-                        }
-                    }
-                }
-            }
-        } else if (helper.hasTrait(entity, "explode") && entity.turnsRemaining) {
-            win.items = [];
-            if (helper.hasTrait(entity, 'active')) {
-                win.items.push({ text: "Detonation Countdown: " + entity.turnsRemaining });
-            } else {
-                win.items.push({ text: "Countdown inactive." });
-            }
-            win.items.push({ text: "" });
-            win.items.push({ text: "TRAITS: " });
-        }
-
-        const gridHeight = win.traitGrid ? win.traitGrid.rows * winTileSize() : 0;
-        win.height = HEADER_HEIGHT + win.items.length * LINE_HEIGHT + gridHeight + FOOTER_HEIGHT;
+        const cols = Math.floor((win.width - (win.padding + 10) * 2) / T);
+        const gridHeight = win.traitGrid ? win.traitGrid.rows * T : 0;
+        win.height = HEADER_HEIGHT + gridHeight + FOOTER_HEIGHT +
+            win.items.reduce((h, line) => h + LINE_HEIGHT + (line.grid ? Math.ceil(line.grid.length / cols) * T + 6 + INV_NAME_BUFFER : 0), 0);
         win.y = (c.height - win.height) / 2;
 
         ctx.fillStyle = "#000000";
@@ -802,6 +437,7 @@ var WindowSystem = {
 
         const spriteY = win.y + 10;
         const spriteX = win.x + (win.width / 2) - (spriteSize / 2);
+        let title;
 
         if (entity.name) {
             // Show the live grenade sprite for any grenade entity (active or not);
@@ -812,157 +448,127 @@ var WindowSystem = {
                 drawSprite('entities', ENTITY_SPRITE_MAP[entitySpriteId(entity)], spriteX, spriteY, spriteSize);
                 canvas.drawStatusSprites(entity, spriteX, spriteY, spriteSize);
             }
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 16px monospace";
-            ctx.textAlign = "center";
-            ctx.fillText(entity.name, spriteX + spriteSize / 2, spriteY + spriteSize + 20);
-            ctx.font = "14px monospace";
-            ctx.fillText("(X: " + entity.x + ", Y: " + entity.y + ")", spriteX + spriteSize / 2, spriteY + spriteSize + 35);
-
+            title = entity.name;
         } else if (entity.type) {
             drawWall(entity, spriteX, spriteY, spriteSize);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 16px monospace";
-            ctx.textAlign = "center";
-            ctx.fillText(entity.graveName || entity.type, spriteX + spriteSize / 2, spriteY + spriteSize + 20);
-            ctx.font = "14px monospace";
-            ctx.fillText("(X: " + entity.x + ", Y: " + entity.y + ")", spriteX + spriteSize / 2, spriteY + spriteSize + 35);
-
-        } else if (entity.itemType) {
-            const itemsAtLocation = entity._fromInventory ? [entity] : helper.itemsAt(entity.x, entity.y);
-            const distinctTypes = [...new Set(itemsAtLocation.map(i => i.itemType))];
-            if (distinctTypes.length > 1) {
-                const smallSize = Math.ceil(spriteSize * 0.75);
-                const totalWidth = distinctTypes.length * smallSize + (distinctTypes.length - 1);
-                const startX = spriteX + (spriteSize - totalWidth) / 2;
-                for (let i = 0; i < distinctTypes.length; i++) {
-                    this._drawItemSprite(distinctTypes[i], startX + i * smallSize, spriteY + spriteSize - smallSize, smallSize);
-                }
-            } else {
-                this._drawItemSprite(entity.itemType, spriteX, spriteY, spriteSize);
-            }
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 16px monospace";
-            ctx.textAlign = "center";
-            const topItemDef = getItemDef(entity);
-            const topItemLabel = getItemLabel(entity);
-            // Count of this item: inventory stub uses item.quantity, mapItems use the
-            // number of stacked items at the tile. Same display in both branches.
-            const itemCount = entity._fromInventory ? (entity.quantity || 1) : itemsAtLocation.length;
-            let titleText = distinctTypes.length <= 1 ? topItemLabel : "Multiple Items";
-            if (distinctTypes.length <= 1 && itemCount > 1) titleText += ` (x${itemCount})`;
-            ctx.fillText(titleText, spriteX + spriteSize / 2, spriteY + spriteSize + 20);
-            ctx.font = "14px monospace";
-            ctx.fillText("(X: " + entity.x + ", Y: " + entity.y + ")", spriteX + spriteSize / 2, spriteY + spriteSize + 35);
-
+            title = entity.graveName || entity.type;
+        } else {
+            this._drawItemSprite(entity.itemType, spriteX, spriteY, spriteSize);
+            title = getItemLabel(entity) + (entity.quantity > 1 ? " (x" + entity.quantity + ")" : "");
         }
 
-        const contentY = win.y + HEADER_HEIGHT;
         ctx.fillStyle = "#ffffff";
-        ctx.font = "14px monospace";
-        ctx.textAlign = "left";
-        for (let i = 0; i < win.items.length; i++) {
-            if (win.items[i].danger) ctx.fillStyle = "#ff4444";
-            ctx.fillText(win.items[i].text, win.x + win.padding + 10, contentY + (i * LINE_HEIGHT));
-            ctx.fillStyle = "#ffffff";
-        }
-
-        ctx.fillStyle = "#888888";
-        ctx.font = "12px monospace";
+        ctx.font = "bold 16px monospace";
         ctx.textAlign = "center";
-        ctx.fillText("Press ESC or click outside to close", win.x + win.width / 2, win.y + win.height - 12);
+        ctx.fillText(title, spriteX + spriteSize / 2, spriteY + spriteSize + 20);
+        ctx.font = "14px monospace";
+        ctx.fillText("(X: " + entity.x + ", Y: " + entity.y + ")", spriteX + spriteSize / 2, spriteY + spriteSize + 35);
+
+        const textX = win.x + win.padding + 10;
+        let y = win.y + HEADER_HEIGHT;
+        ctx.textAlign = "left";
+        win.items.forEach(line => {
+            if (line.danger) ctx.fillStyle = "#ff4444";
+            ctx.fillText(line.text, textX, y);
+            ctx.fillStyle = "#ffffff";
+            y += LINE_HEIGHT;
+            if (line.grid) {
+                const gridY = y - 14 + INV_NAME_BUFFER;
+                canvas.itemTitle(line.grid[win.hoverCell - win.cells.length]?.item, null, textX - 4, gridY - 6, 0);
+                ctx.font = "14px monospace";
+                y += this.layoutCells(win, line.grid, textX, gridY, cols) * T + 6 + INV_NAME_BUFFER;
+            }
+        });
 
         if (win.traitGrid) {
-            win.traitGrid.x = win.x + win.padding + 10;
-            win.traitGrid.y = contentY + win.items.length * LINE_HEIGHT;
+            win.traitGrid.x = textX;
+            win.traitGrid.y = y;
             this.drawTraitsWindow(win);
         }
     },
 
     showExamineWindow: function(entity) {
         const stats = [];
+        const push = (...lines) => lines.forEach(text => stats.push(typeof text === "string" ? { text } : text));
+        let traitKeys = Object.keys(TRAIT_SPRITE_MAP).filter(k => helper.hasTrait(entity, k));
 
-        stats.push({ text: `HP: ${entity.hp}${entity.maxHp ? '/' + entity.maxHp : ''}` });
-        stats.push({ text: `Movement: ${entity.range}` });
-        stats.push({ text: `Attack Range: ${entity.attack_range}` });
-        stats.push({ text: 'Throw Range: ' + entity.throw_range });
-        stats.push({ text: 'Hit Chance: ' + getEntityStat(entity, 'hit_near') + '-' + getEntityStat(entity, 'hit_far') + '%' });
-
-        const damage = getEntityStat(entity, "damage");
-        const armor = getEntityStat(entity, "armor");
-        if (damage) stats.push({ text: `Damage: +${damage}` });
-        if (armor) stats.push({ text: `Armor: ${armor}` });
-
-        if (entity.equipment && (entity.equipment.weapon || entity.equipment.armor || entity.equipment.accessory)) {
-            stats.push({ text: "" });
-            stats.push({ text: "EQUIPMENT:" });
-
-            if (entity.equipment.weapon) {
-                const weaponDef = getItemDef(entity.equipment.weapon);
-                const currentAmmo = entity.equipment.weapon.currentAmmo !== undefined
-                    ? entity.equipment.weapon.currentAmmo
-                    : (weaponDef.maxAmmo !== undefined ? weaponDef.maxAmmo : "—");
-
-                let weaponText = "  Weapon: " + getItemLabel(entity.equipment.weapon);
-                if (weaponDef.maxAmmo !== undefined && weaponDef.maxAmmo !== Infinity) {
-                    weaponText += ` [${currentAmmo}/${weaponDef.maxAmmo}]`;
-                }
-                stats.push({ text: weaponText });
+        if (entity.type) {
+            traitKeys = null;
+            switch (entity.type) {
+                case "wall":
+                    push("A solid wall, blocks sight & attacks.", "");
+                    if (!entity.permanent) push("It can be destroyed by explosions.");
+                    break;
+                case "glass":
+                    push("Clear glass, can be seen & attacked through.", "");
+                    if (!entity.permanent) push("Becomes damaged, then breaks.");
+                    break;
+                case "water":
+                    push("Waist high water, difficult to move through.", "", { danger: true, text: "Movement range -50%" });
+                    break;
+                case "pit":
+                    push("A deep pit in the ground, cannot be walked over.", "", { danger: true, text: "Items dropped into pits disappear!" });
+                    break;
+                case "fire":
+                    push("Blazing flames, walk carefully!", "",
+                        { danger: true, text: 'Moving through fire inflicts "Fire" status effect.' },
+                        { danger: true, text: "Entities on fire take " + fireDamage + "DMG at end of turn." });
+                    if (!entity.permanent) push("", "1 in 15 chance tile despawns at end of turn.", '1 in 3 chance to remove "Fire" status effect.');
+                    break;
+                case "door":
+                    push("A wooden door. It is " + (entity.open ? "open." : "closed."), "", "Blocks sight when closed.");
+                    if (!entity.permanent) push("Becomes damaged, then breaks.");
+                    break;
+                case "grave":
+                    push("The gravestone of a fallen player...", "");
+                    if (!entity.permanent) push("It can be destroyed by explosions.");
+                    break;
+                case "shield":
+                    push("An entity's shield. blocks sight & attacks.", "", "It can be destroyed by explosions.");
+                    break;
             }
-
-            if (entity.equipment.armor) {
-                stats.push({ text: "  Armor: " + getItemLabel(entity.equipment.armor) });
-            }
-
-            if (entity.equipment.accessory) {
-                stats.push({ text: "  Accessory: " + getItemLabel(entity.equipment.accessory) });
-            }
+            if (entity.permanent) push({ danger: true, text: "It is permanent and cannot be destroyed." });
+            if (entity.locked) push({ danger: true, text: "It is locked." });
+        } else if (entity.itemType) {
+            const def = getItemDef(entity);
+            const fx = (hit, fmt) => (def.effects || []).filter(e => e.stat.startsWith('hit_') === hit)
+                .map(e => (e.value <= 0 ? '' : '+') + e.value + fmt(e)).join(', ');
+            const use = { grenade: "Damage: " + def.damage + ", Radius: " + def.damageRadius + ", Fuse: " + def.fuse + " turns",
+                key: "Use to unlock or lock a door, once per key." }[def.effect] || def.effect + ": " + def.value;
+            push(...[
+                def.type === "equipment" && fx(false, e => ' ' + e.stat.replace('_', ' ')),
+                def.type === "equipment" && fx(true, e => '% Hit(' + e.stat.replace('hit_', '') + ')'),
+                def.type === "consumable" && use,
+                def.maxAmmo === Infinity ? "Infinite ammo, does not reload." : def.maxAmmo !== undefined && "Ammo: " + (entity.currentAmmo ?? def.maxAmmo) + "/" + def.maxAmmo,
+                def.areaRadius && "Radius: " + def.areaRadius,
+                def.burst && "Burst Fire: " + def.burst,
+                def.slot === "weapon" && "Attack type: " + def.aimStyle
+            ].filter(Boolean));
+            traitKeys = def.traits?.length ? Object.keys(TRAIT_SPRITE_MAP).filter(k => def.traits.includes(k)) : null;
+            if (traitKeys) push("", "TRAITS: ");
+        } else if (helper.hasTrait(entity, "explode") && entity.turnsRemaining) {
+            push(helper.hasTrait(entity, 'active') ? "Detonation Countdown: " + entity.turnsRemaining : "Countdown inactive.", "", "TRAITS: ");
+        } else {
+            const damage = getEntityStat(entity, "damage");
+            const armor = getEntityStat(entity, "armor");
+            const stub = i => ({ item: Object.assign({}, i, { x: entity.x, y: entity.y }) });
+            const equipped = ['weapon', 'armor', 'accessory'].map(slot => entity.equipment?.[slot]).filter(Boolean);
+            const carried = (entity.inventory || []).filter(i => i && !isItemEquipped(entity, i));
+            push("HP: " + entity.hp + (entity.maxHp ? "/" + entity.maxHp : ""),
+                "Movement: " + entity.range,
+                "Attack Range: " + entity.attack_range,
+                "Throw Range: " + entity.throw_range,
+                "Hit Chance: " + getEntityStat(entity, 'hit_near') + "-" + getEntityStat(entity, 'hit_far') + "%");
+            if (damage) push("Damage: +" + damage);
+            if (armor) push("Armor: " + armor);
+            if (equipped.length) push("", { text: "EQUIPMENT:", grid: equipped.map(stub) });
+            if (carried.length) push("", { text: "INVENTORY:", grid: carried.map(stub) });
+            push("", "TRAITS: ");
         }
 
-        if (entity.inventory) {
-            const filledItems = entity.inventory.filter(i => i);
-            if (filledItems.length > 0) {
-                stats.push({ text: "" });
-                stats.push({ text: `INVENTORY (${filledItems.length} items):` });
-                filledItems.forEach(item => {
-                    const itemDef = getItemDef(item);
-                    let itemText = "  - " + getItemLabel(item);
-                    if (item.quantity > 1) itemText += ` (x${item.quantity})`;
-                    if (item.currentAmmo !== undefined && itemDef.maxAmmo !== Infinity) {
-                        itemText += ` [${item.currentAmmo}/${itemDef.maxAmmo}]`;
-                    } else if (itemDef.maxAmmo !== undefined && itemDef.maxAmmo !== Infinity) {
-                        itemText += ` [${itemDef.maxAmmo}/${itemDef.maxAmmo}]`;   // show ammo
-                    }
-                    stats.push({ text: itemText });
-                });
-            }
-        }
-
-        const hasGrid = !!entity.name;
-        if (hasGrid) {
-            stats.push({ text: "" });
-            stats.push({ text: "TRAITS: "});
-        }
-
-        const window = this.create({
-            title: "examine",
-            width: 450,
-            height: Math.min(600, 200 + stats.length * 32),
-            items: stats,
-            selectedIndices: new Set(),
-            isExamineWindow: true,
-            entity: entity,
-            onConfirm: null,
-            onCancel: function() {}
-        });
-        if (hasGrid) {
-            const keys = Object.keys(TRAIT_SPRITE_MAP).filter(k => helper.hasTrait(entity, k));
-            window.traitGrid = { x: 0, y: 0, cols: keys.length, rows: 1, keys };
-            window.hoveredIndex = -1;
-            window.tooltip = null;
-        }
-        this.open(window);
+        const win = { isExamineWindow: true, entity, items: stats, padding: 10, hoveredIndex: -1, width: 450 };
+        win.x = (c.width - win.width) / 2;
+        if (traitKeys) win.traitGrid = { x: 0, y: 0, cols: traitKeys.length, rows: 1, keys: traitKeys };
+        this.open(win);
     }
 };

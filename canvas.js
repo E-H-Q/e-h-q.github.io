@@ -753,6 +753,62 @@ var canvas = {
 		}
 	},
 
+	itemSlot: (item, sx, sy, slot) => {
+		const def = itemTypes[item.itemType];
+		const live = item.isLive && def?.effect === "grenade";
+		drawSprite('items', ITEM_SPRITE_MAP[live ? "grenadeLive" : item.itemType], sx, sy, slot);
+
+		if (item.quantity > 1) {
+			ctx.fillStyle = "rgba(255, 255, 255, 1)";
+			ctx.font = '14px serif';
+			ctx.textAlign = 'left';
+			ctx.fillText(item.quantity, sx + 2, sy + slot - 2);
+		}
+
+		if (live) {
+			ctx.fillStyle = "#FF0000";
+			ctx.font = "bold " + (slot / 2) + "px monospace";
+			ctx.textAlign = "center";
+			ctx.fillText(item.turnsRemaining, sx + slot / 2, sy + slot * 0.65);
+		}
+
+		if (def?.slot === "weapon" && def.maxAmmo !== undefined && def.maxAmmo !== Infinity) {
+			const ammo = item.currentAmmo !== undefined ? item.currentAmmo : def.maxAmmo;
+			ctx.fillStyle = ammo === 0 ? "#FF0000" : "#FFFF00";
+			ctx.font = '12px monospace';
+			ctx.textAlign = 'right';
+			ctx.fillText(ammo + "/" + def.maxAmmo, sx + slot - 2, sy + slot - 2);
+		}
+	},
+
+	// Hovered item name, or a yellow centered title when nothing is hovered.
+	itemTitle: (item, entity, x, y, w, title) => {
+		if (!item) {
+			if (!title) return;
+			ctx.fillStyle = "#ffdf00";
+			ctx.font = "14px monospace";
+			ctx.textAlign = "center";
+			ctx.fillText(title, x + w / 2, y);
+			return;
+		}
+		const def = getItemDef(item);
+		let name = getItemLabel(item);
+		if (item.isLive && def.effect === "grenade") {
+			name = "Grenade (LIVE: " + item.turnsRemaining + "/" + def.fuse + ")";
+		} else if (item.quantity > 1) {
+			name = "(" + item.quantity + ") " + name;
+		}
+		if (def.slot === "weapon" && def.maxAmmo !== undefined && def.maxAmmo !== Infinity) {
+			const ammo = item.currentAmmo !== undefined ? item.currentAmmo : def.maxAmmo;
+			name += " [" + ammo + "/" + def.maxAmmo + "]";
+		}
+		if (entity && isItemEquipped(entity, item)) name += " (equipped)";
+		ctx.fillStyle = "#FFFFFF";
+		ctx.font = "13px monospace";
+		ctx.textAlign = "left";
+		ctx.fillText(name, x + 4, y);
+	},
+
 	// Draws the 3×10 inventory in the bottom-right corner of the canvas.
 	// Slot size = tileSize. Top row (cols 0..9) is the hotbar (numeric keys 1..0).
 	// Equipped items get a faint yellow overlay. Hovered slot's item name renders below the grid.
@@ -792,46 +848,14 @@ var canvas = {
 				}
 
 				if (item) {
-					const def = itemTypes[item.itemType];
-					let spriteKey = item.itemType;
-					if (item.isLive && def?.effect === "grenade") spriteKey = "grenadeLive";
-					const sp = ITEM_SPRITE_MAP[spriteKey];
-
-					// Dim the source slot while it's being dragged
 					const isDragSource = drag.isDragging && drag.startSlot === i;
 					if (isDragSource) ctx.globalAlpha = 0.3;
 
-					drawSprite('items', sp, sx, sy, slot);
+					canvas.itemSlot(item, sx, sy, slot);
 
-					// Faint yellow overlay on equipped items
 					if (isItemEquipped(entity, item)) {
 						ctx.fillStyle = "rgba(255, 255, 0, 0.25)";
 						ctx.fillRect(sx, sy, slot, slot);
-					}
-
-					// Quantity (bottom-left, white, like HP)
-					if (item.quantity && item.quantity > 1) {
-						ctx.fillStyle = "rgba(255, 255, 255, 1)";
-						ctx.font = '14px serif';
-						ctx.textAlign = 'left';
-						ctx.fillText(item.quantity, sx + 2, sy + slot - 2);
-					}
-
-					// Live grenade countdown (centered red number)
-					if (item.isLive && def?.effect === "grenade") {
-						ctx.fillStyle = "#FF0000";
-						ctx.font = "bold " + (slot / 2) + "px monospace";
-						ctx.textAlign = "center";
-						ctx.fillText(item.turnsRemaining, sx + slot / 2, sy + slot * 0.65);
-					}
-
-					// Ammo (bottom-right, yellow / red when empty)
-					if (def?.slot === "weapon" && def.maxAmmo !== undefined && def.maxAmmo !== Infinity) {
-						const ammo = item.currentAmmo !== undefined ? item.currentAmmo : def.maxAmmo;
-						ctx.fillStyle = ammo === 0 ? "#FF0000" : "#FFFF00";
-						ctx.font = '12px monospace';
-						ctx.textAlign = 'right';
-						ctx.fillText(ammo + "/" + def.maxAmmo, sx + slot - 2, sy + slot - 2);
 					}
 
 					if (isDragSource) ctx.globalAlpha = 1.0;
@@ -860,35 +884,14 @@ var canvas = {
 		// Yellow + centered to match the context-menu title style.
 		const hover = window.inventoryHoverSlot;
 		const hoveredItem = (hover !== undefined && hover !== null && hover >= 0) ? inv[hover] : null;
-		if (hoveredItem) {
-			const item = hoveredItem;
-			const def = getItemDef(item);
-			let name = getItemLabel(item);
-			if (item.isLive && def.effect === "grenade") {
-				name = "Grenade (LIVE: " + item.turnsRemaining + "/" + def.fuse + ")";
-			} else if (item.quantity > 1) {
-				name = "(" + item.quantity + ") " + name;
-			}
-			if (def.slot === "weapon" && def.maxAmmo !== undefined && def.maxAmmo !== Infinity) {
-				const ammo = item.currentAmmo !== undefined ? item.currentAmmo : def.maxAmmo;
-				name += " [" + ammo + "/" + def.maxAmmo + "]";
-			}
-			if (isItemEquipped(entity, item)) name += " (equipped)";
-			ctx.fillStyle = "#FFFFFF";
-			ctx.font = "13px monospace";
-			ctx.textAlign = "left";
-			ctx.fillText(name, origin.x + 4, origin.y - 6);
-		} else if (window.abilityHoverSlot >= 0 && abilityAtBarSlot(entity, window.abilityHoverSlot)) {
+		if (!hoveredItem && window.abilityHoverSlot >= 0 && abilityAtBarSlot(entity, window.abilityHoverSlot)) {
 			const key = abilityAtBarSlot(entity, window.abilityHoverSlot);
 			ctx.fillStyle = "#FFFFFF";
 			ctx.font = "13px monospace";
 			ctx.textAlign = "left";
 			ctx.fillText(abilityTypes[key].name, origin.x + 4, origin.y - 6);
 		} else {
-			ctx.fillStyle = "#ffdf00";
-			ctx.font = "14px monospace";
-			ctx.textAlign = "center";
-			ctx.fillText("INVENTORY", origin.x + w / 2, origin.y - 6);
+			canvas.itemTitle(hoveredItem, entity, origin.x, origin.y - 6, w, "INVENTORY");
 		}
 
 		// Drag ghost — follows the cursor

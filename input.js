@@ -974,7 +974,7 @@ var input = {
                 const hasItemsHere = helper.hasGrabbableAt(click_pos.x, click_pos.y);
                 if (dist <= 1 && hasItemsHere) {
                     grabItemsFromTile(click_pos.x, click_pos.y);
-                    if (!WindowSystem.isOpen()) adjacentSelect = null;
+                    adjacentSelect = null;
                     update();
                 }
             } else if (adjacentSelect.mode === 'door') {
@@ -1110,35 +1110,48 @@ var input = {
     right_click: function(event) {
         event.preventDefault();
         if (turns._playerTurnEndPending) return;
-        if (typeof WindowSystem !== 'undefined' && (activeContextMenu || WindowSystem.isOpen())) return;
-        if (uiGridSelect) { closeUIGridSelect(); return; }
-        if (abilityPopup) { abilityPopup = null; update(); return; }
-
-        // Inventory right-click → context menu (Examine / Use|Equip / Drop)
         const rect = c.getBoundingClientRect();
         const canvasX = event.clientX - rect.left;
         const canvasY = event.clientY - rect.top;
-        const invSlot = getInventorySlotAt(canvasX, canvasY);
-        if (invSlot >= 0) {
-            if (typeof showInventoryContextMenu === 'function') {
+        const menuX = Math.ceil(canvasX / tileSize) * tileSize - tileSize + 8;
+        const menuY = Math.ceil(canvasY / tileSize) * tileSize - tileSize / 2;
+        const cell = WindowSystem.cellAt(canvasX, canvasY);
+        if (cell && !activeWindow.isPickup) {
+            WindowSystem.openContextMenu(WindowSystem.createContextMenu({ x: menuX, y: menuY, options: [
+                { text: getItemLabel(cell.item).toUpperCase() },
+                { text: "(e) Examine", key: "e", action: () => WindowSystem.showExamineWindow(cell.item) }
+            ]}));
+            return;
+        }
+        const pick = cell;
+
+        if (pick) window.cursorWorldPos = {x: activeWindow.tileX, y: activeWindow.tileY};
+        else {
+            if (activeContextMenu || WindowSystem.isOpen()) return;
+            if (uiGridSelect) { closeUIGridSelect(); return; }
+            if (abilityPopup) { abilityPopup = null; update(); return; }
+
+            // Inventory right-click → context menu (Examine / Use|Equip / Drop)
+            const invSlot = getInventorySlotAt(canvasX, canvasY);
+            if (invSlot >= 0) {
                 showInventoryContextMenu(invSlot, event);
                 return;
             }
-        }
 
-        // Ability bar right-click → context menu (Use + requirement)
-        const abSlot = getAbilitySlotAt(canvasX, canvasY);
-        if (abSlot >= 0) {
-            const key = abilityAtBarSlot(getActivePlayerEntity(), abSlot);
-            if (key) {
-                const p = abilitySlotPos(abSlot);
-                showAbilityContextMenu(key, p.x, p.y);
-                return;
+            // Ability bar right-click → context menu (Use + requirement)
+            const abSlot = getAbilitySlotAt(canvasX, canvasY);
+            if (abSlot >= 0) {
+                const key = abilityAtBarSlot(getActivePlayerEntity(), abSlot);
+                if (key) {
+                    const p = abilitySlotPos(abSlot);
+                    showAbilityContextMenu(key, p.x, p.y);
+                    return;
+                }
             }
-        }
 
-        setCursorFromCanvas(canvasX, canvasY);
-        if (!window.cursorWorldPos) return;
+            setCursorFromCanvas(canvasX, canvasY);
+            if (!window.cursorWorldPos) return;
+        }
 
         document.getElementById('spawn_x').value = window.cursorWorldPos.x;
         document.getElementById('spawn_y').value = window.cursorWorldPos.y;
@@ -1162,7 +1175,7 @@ var input = {
         };
 
         // Edit mode: if there are selected tiles OR right-clicking a wall, show the selection context menu
-        if (edit.checked) {
+        if (edit.checked && !pick) {
             const clickedWallForMenu = wallAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
             const clickedEntityForMenu = helper.entityAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
             // If an entity is clicked and there's no active multi-tile selection, fall through to normal entity options
@@ -1239,10 +1252,10 @@ var input = {
             }
         }
 
-        const clickedEntity = helper.entityAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
-        const itemsHere = helper.itemsAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
+        const clickedEntity = pick ? pick._grenadeEntity : helper.entityAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
+        const itemsHere = pick ? pick.items : helper.itemsAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
         const clickedItem = itemsHere[0];
-        const clickedWall = wallAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
+        const clickedWall = pick ? null : wallAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
 
         if (!edit.checked && !clickedEntity && !clickedItem && !clickedWall) return;
 
@@ -1259,11 +1272,11 @@ var input = {
         let displayName = "Floor";
 
         if (clickedEntity) displayName = clickedEntity.name || "Entity";
-        else if (clickedWall) displayName = clickedWall.graveName || clickedWall.type || "Wall";
         else if (clickedItem) {
             const distinctTypes = new Set(itemsHere.map(m => m.itemType));
             displayName = distinctTypes.size === 1 ? getItemLabel(clickedItem) : "Items";
         }
+        else if (clickedWall) displayName = clickedWall.graveName || clickedWall.type || "Wall";
 
         options.push({ text: displayName.toUpperCase() });
         if (clickedObject == activeEnt) options[0].text += " (current)";
@@ -1273,8 +1286,12 @@ var input = {
             key: "e",
             action: function() {
                 if (clickedEntity) WindowSystem.showExamineWindow(clickedEntity);
-                else if (clickedItem) WindowSystem.showExamineWindow(clickedItem)
-                else if (clickedWall) WindowSystem.showExamineWindow(clickedWall);
+                else if (clickedItem) {
+                    const entries = pick ? [pick] : pickupEntries(clickedItem.x, clickedItem.y);
+                    if (entries.length > 1) showItemPickupWindow(clickedItem.x, clickedItem.y, true);
+                    else WindowSystem.showExamineWindow(entries[0].item);
+                }
+                else WindowSystem.showExamineWindow(clickedWall);
             }
         });
 
@@ -1322,14 +1339,8 @@ var input = {
                             }
                             console.log("Removed " + clickedEntity.name + ".");
                         } else if (clickedItem) {
-                            // Remove all items at this tile
-                            const cx = window.cursorWorldPos.x;
-                            const cy = window.cursorWorldPos.y;
-                            const before = mapItems.length;
-                            for (let i = mapItems.length - 1; i >= 0; i--) {
-                                if (mapItems[i].x === cx && mapItems[i].y === cy) mapItems.splice(i, 1);
-                            }
-                            console.log("Removed " + (before - mapItems.length) + " item(s) from tile.");
+                            itemsHere.forEach(i => mapItems.splice(mapItems.indexOf(i), 1));
+                            console.log("Removed " + itemsHere.length + " item(s).");
                         }
                         update();
                     }
@@ -1351,7 +1362,7 @@ var input = {
             options.push(moveOption);
         } else { // REGULAR OPTIONS
             // Grab option
-            if (clickedItem && !clickedEntity) {
+            if (clickedItem && !clickedEntity && (!pick || activeWindow.examineOnly)) {
                 const isActiveTurn = currentEntityIndex >= 0 && isPlayerControlled(entities[currentEntityIndex]);
                 const dist = calc.distance(activeEnt.x, window.cursorWorldPos.x, activeEnt.y, window.cursorWorldPos.y);
                 if (isActiveTurn && dist <= 1 && dist > 0) {
@@ -1359,6 +1370,7 @@ var input = {
                         text: "(g) Grab",
                         key: "g",
                         action: function() {
+                            if (pick) return WindowSystem.grab(pick);
                             grabItemsFromTile(window.cursorWorldPos.x, window.cursorWorldPos.y);
                             update();
                         }
@@ -1424,9 +1436,6 @@ var input = {
         }
 
         if (options.length > 0) {
-            const menuX = Math.ceil((event.clientX - rect.left) / tileSize) * tileSize - tileSize + 8;
-            const menuY = Math.ceil((event.clientY - rect.top) / tileSize) * tileSize - tileSize / 2;
-
             const menu = WindowSystem.createContextMenu({
                 x: menuX,
                 y: menuY,
