@@ -83,7 +83,8 @@ var entityTraits = {
 	charm:     { name: "Charm",       description: "(Ability) Charms enemy on hit for " + charmDuration + " turns" },
 	donor:     { name: "Donor",       description: "(Ability) Donate 5HP to adjacent ally" },
 	shield:     { name: "Shield",     description: "(Ability) Temporary cover for 1 round" },
-	detonate:   { name: "Detonate",   description: "(Ability) Set off a grenade in sight" }
+	detonate:   { name: "Detonate",   description: "(Ability) Set off a grenade in sight" },
+	phase:      { name: "Phase",      description: "(Ability) Phase through 1 wall" }
 };
 
 function moveEntityList(from, to, e) {
@@ -331,6 +332,33 @@ var abilityTypes = {
 			if (EntitySystem.attack(entity, x, y) && target && target.hp < hpBefore && target.hp > 0) {
 				charmEntity(target, entity);
 			}
+		}
+	},
+	phase: {
+		name: "Phase",
+		type: "default",
+		ap: 2,
+		aimStyle: "standard",
+		description: "Phase through 1 adjacent wall.",
+		targets: function(entity) {
+			return helper.getAdjacentTiles(entity.x, entity.y).map(t => ({x: t.x * 2 - entity.x, y: t.y * 2 - entity.y}))
+				.filter(t => this.validate(entity, t.x, t.y));
+		},
+		canUse: function(entity) {
+			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " action points";
+			if (!this.targets(entity).length) return "No wall to phase through";
+			return null;
+		},
+		validate: function(entity, x, y) {
+			const dx = x - entity.x, dy = y - entity.y;
+			if ((dx % 2) || (dy % 2) || Math.abs(dx) > 2 || Math.abs(dy) > 2 || (!dx && !dy)) return false;
+			const w = wallAt(entity.x + dx / 2, entity.y + dy / 2);
+			return (w?.type === 'glass' || wallBlocksLOS(w)) && helper.inBounds(x, y) && !helper.tileBlocked(x, y, false, entity);
+		},
+		execute: function(entity, x, y) {
+			entity.x = x;
+			entity.y = y;
+			console.log(entity.name + " phased through a wall!");
 		}
 	}
 };

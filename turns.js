@@ -352,7 +352,7 @@ var turns = {
 
         if (action.value === "attack") {
             if (isPlayerControlled(currentEntity)) canvas.attackRangeDim(currentEntity);
-            if (window.throwingGrenadeIndex == undefined && specialMode !== 'dashAttack') {
+            if (window.throwingGrenadeIndex == undefined && !['dashAttack', 'phase'].includes(specialMode)) {
                 const cursorX = window.cursorWorldPos.x;
                 const cursorY = window.cursorWorldPos.y;
                 const targetingTiles = calculateEntityTargeting(currentEntity, cursorX, cursorY);
@@ -710,7 +710,7 @@ var turns = {
         if ((canSeeTarget || entity.seenX !== 0 || entity.seenY !== 0) &&
             this.tryUseAbility(entity, ['donor', 'charm'], target, canSeeTarget, dist)) return;
 
-        if (helper.hasTrait(entity, 'defensive') && entity.lastAttacker && entity.hp < (entity.maxHp ?? Infinity)) {
+        if (helper.hasTrait(entity, 'defensive') && entity.lastAttacker) {
             calc.move(entity);
             const attackerPos = entity.lastAttacker;
             const blastRadius = itemTypes.grenade.damageRadius;
@@ -738,11 +738,29 @@ var turns = {
             }
 
 
+            const exposed = EntitySystem.hasLOS(entity, attackerPos.x, attackerPos.y);
+            const activeGrenades = allEnemies.filter(e => helper.isGrenadeEntity(e) && helper.hasTrait(e, 'active') && e.hp > 0);
+            if ((exposed || !entity.phased) && helper.hasTrait(entity, 'phase') && !abilityTypes.phase.canUse(entity)) {
+                const p = abilityTypes.phase.targets(entity).find(t => !EntitySystem.hasLOS(t, attackerPos.x, attackerPos.y) &&
+                    !activeGrenades.some(g => calc.distance(t.x, g.x, t.y, g.y) <= blastRadius));
+                if (p) {
+                    entity.phased = true;
+                    executeAbility('phase', entity, p.x, p.y);
+                    return;
+                }
+            }
+            if (!exposed) {
+                entity.phased = false;
+                entity.lastAttacker = null;
+                currentEntityTurnsRemaining--;
+                console.log(entity.name + " hides...");
+                return;
+            }
+
             // Cover search: entity.range * 2 radius, hard geometry only (doors forced open), outside all blast zones
             const searchRadius = entity.range * 2;
             const closedDoors  = walls.filter(w => w.type === 'door' && !w.open);
             closedDoors.forEach(d => { d.open = true; });
-            const activeGrenades = allEnemies.filter(e => helper.isGrenadeEntity(e) && helper.hasTrait(e, 'active') && e.hp > 0);
             let cover = null, coverDist = Infinity;
             for (let x = Math.max(0, entity.x - searchRadius); x <= Math.min(size - 1, entity.x + searchRadius); x++) {
                 for (let y = Math.max(0, entity.y - searchRadius); y <= Math.min(size - 1, entity.y + searchRadius); y++) {
@@ -756,7 +774,6 @@ var turns = {
             closedDoors.forEach(d => { d.open = false; });
 
             const canEscape = EntitySystem.canMoveOutsideRadius(entity, entity.x, entity.y, blastRadius);
-            const exposed   = EntitySystem.hasLOS(entity, attackerPos.x, attackerPos.y);
 
             if (cover) {
                 const dropped = (canEscape && exposed && (entity.x !== cover.x || entity.y !== cover.y)) ? this._defenderDropGrenade(entity) : null;
@@ -882,6 +899,17 @@ var turns = {
                             return;
                         }
                     } */
+                    const step = line({x: entity.x, y: entity.y}, {x: entity.seenX, y: entity.seenY})[1];
+                    const p = step && {x: step.x * 2 - entity.x, y: step.y * 2 - entity.y};
+                    if (p && helper.hasTrait(entity, 'phase') && !abilityTypes.phase.canUse(entity) && abilityTypes.phase.validate(entity, p.x, p.y)) {
+                        const g = this.enemyGraph(entity, entity.seenX, entity.seenY);
+                        const ap = (x, y) => x === entity.seenX && y === entity.seenY ? 0 :
+                            Math.ceil((astar.search(g, g.grid[x][y], g.grid[entity.seenX][entity.seenY], { heuristic: astar.heuristics.diagonal }).length || Infinity) / entity.range);
+                        if (2 + ap(p.x, p.y) < ap(entity.x, entity.y)) {
+                            executeAbility('phase', entity, p.x, p.y);
+                            return;
+                        }
+                    }
                     this.enemyMoveToward(entity, entity.seenX, entity.seenY, [], !helper.hasTrait(entity, 'default'));
                 }
             } else {

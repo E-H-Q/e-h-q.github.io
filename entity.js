@@ -136,7 +136,7 @@ const EntitySystem = {
 					enemy.hp -= dmg;
 					spillBlood(enemy, dmg);
 					if (!isPlayerControlled(attacker) && isPlayerControlled(enemy)) canvas.centerOn(enemy.x, enemy.y);
-					if (enemy.lastAttacker !== undefined) enemy.lastAttacker = attacker;
+					enemy.lastAttacker = attacker;
 					if (enemy.seenX !== undefined) { enemy.seenX = attacker.x; enemy.seenY = attacker.y; }
 					console.log(attacker.name + " hits " + enemy.name + " for " + dmg + " DMG!");
 					if (helper.hasTrait(attacker, 'lifesteal')) {

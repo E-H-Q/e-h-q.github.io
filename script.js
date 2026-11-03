@@ -340,6 +340,11 @@ function update() {
 	if (specialMode === 'detonate' && specialModeEntity)
 		abilityTypes.detonate.targets(specialModeEntity).forEach(g => canvas.grenadeOutline(g));
 
+	if (specialMode === 'phase' && window.cursorWorldPos && abilityTypes.phase.validate(specialModeEntity, window.cursorWorldPos.x, window.cursorWorldPos.y)) {
+		const p = window.cursorWorldPos;
+		canvas.path([{x: (p.x + specialModeEntity.x) / 2, y: (p.y + specialModeEntity.y) / 2}, p], specialModeEntity.x, specialModeEntity.y, specialModeEntity);
+	}
+
 	if (specialMode === 'dashAttack' && window.cursorWorldPos) {
 		const dashPath = computeDashPath(specialModeEntity, window.cursorWorldPos.x, window.cursorWorldPos.y);
 		if (dashPath) {

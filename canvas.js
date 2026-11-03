@@ -109,8 +109,8 @@ function abilityAtBarSlot(entity, slot) {
 	return entity.abilityOrder[slot] || null;
 }
 
-// Trait sprites from traits.png, 32x32 sprites on a 6x4 grid. Row 3 = abilities.
-const TRAIT_GRID_COLS = 6;
+// Trait sprites from traits.png, 32x32 sprites on a 7x4 grid. Row 3 = abilities.
+const TRAIT_GRID_COLS = 7;
 const TRAIT_GRID_ROWS = 4;
 // Overlays on traits.png, drawn over trait icons. Not part of the trait grid.
 const TRAIT_OVERLAY_MAP = {
@@ -137,7 +137,8 @@ const TRAIT_SPRITE_MAP = {
 	charm:      { row: 3, col: 2 },
 	donor:      { row: 3, col: 3 },
 	shield:     { row: 3, col: 4 },
-	detonate:   { row: 3, col: 5 }
+	detonate:   { row: 3, col: 5 },
+	phase:      { row: 3, col: 6 }
 };
 
 // Granted by equipment only, not the entity's own traits.
