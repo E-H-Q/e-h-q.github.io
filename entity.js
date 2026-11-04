@@ -272,9 +272,9 @@ const EntitySystem = {
 		const damage = grenade._damage ?? itemDef.damage;
 
 		console.log(grenade.name + " explodes at " + ex + ", " + ey + "!");
-		canvas.explosionAnim(ex, ey);
 
 		const blastTiles = collectAreaTiles(ex, ey, r);
+		canvas.explosionAnim(ex, ey, blastTiles);
 
 		//if (helper.hasTrait(grenade, 'canDestroy')) {
 			for (const tile of blastTiles) {

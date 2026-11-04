@@ -162,6 +162,9 @@ const ENTITY_SPRITE_MAP = {
 	death:      { row: 2, col: 0 }
 };
 
+// explosion.png: corner, edge, cornerfill, inner, center. Missing sides (N=1,E=2,S=4,W=8) -> [col, quarter turns]
+const EXPLODE_SPRITE_MAP = {1: [1, 0], 2: [1, 1], 4: [1, 2], 8: [1, 3], 9: [0, 0], 3: [0, 1], 6: [0, 2], 12: [0, 3]};
+
 // Cosmetic blood splatter, "x,y" -> quarter-turn rotation. Saved with map, rotation re-rolled on load. Cleared on regen.
 var bloodTiles = new Map();
 
@@ -555,15 +558,26 @@ var canvas = {
 		setTimeout(() => { camera = to; if (done) done(); update(); }, delay);
 	},
 
-	explosionAnim: (x, y) => {
+	explosionAnim: (x, y, tiles) => {
+		const set = new Set(tiles.map(t => t.x + ',' + t.y));
+		const parts = tiles.map(tile => {
+			const d = [[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx, dy]) => !set.has((tile.x + dx) + ',' + (tile.y + dy)));
+			const diag = d.indexOf(true, 4) - 4;
+			const [col, rot] = tile.x === x && tile.y === y ? [4, calc.random(4) - 1] :
+				EXPLODE_SPRITE_MAP[d[0] | d[1] << 1 | d[2] << 2 | d[3] << 3] || (diag >= 0 ? [2, diag] : [3, calc.random(4) - 1]);
+			return {x: tile.x, y: tile.y, col, rot};
+		});
 		//const duration = parseInt(document.getElementById("turn-delay").value) || 0;
-		const size = 5 * tileSize; // explode radius of 2 = 5 tiles across. +1 for explode sprite margins.
 		//canvas.addAnim(duration, t => {
 		canvas.addAnim(1000, t => {
-			const img = document.getElementById("explode");
-			if (!img || !img.complete || !img.naturalWidth) return;
 			ctx.globalAlpha = 1 - t;
-			ctx.drawImage(img, toScreenX(x + 0.5) - size / 2, toScreenY(y + 0.5) - size / 2, size, size);
+			parts.forEach(p => {
+				ctx.save();
+				ctx.translate(toScreenX(p.x + 0.5), toScreenY(p.y + 0.5));
+				ctx.rotate(p.rot * Math.PI / 2);
+				drawSprite('explode', {row: 0, col: p.col}, -tileSize / 2, -tileSize / 2);
+				ctx.restore();
+			});
 			ctx.globalAlpha = 1.0;
 		});
 	},
