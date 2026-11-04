@@ -132,7 +132,7 @@ const EntitySystem = {
 			for (const enemy of targets) {
 				if (enemy.hp <= 0) continue;
 				if (calc.random(100) <= calc.hitChance(attacker, enemy)) {
-					let dmg = Math.max(1, calc.roll(6) + getEntityStat(attacker, 'damage') - getEntityStat(enemy, 'armor'));
+					let dmg = Math.max(0, calc.roll(6) + getEntityStat(attacker, 'damage') - getEntityStat(enemy, 'armor'));
 					enemy.hp -= dmg;
 					spillBlood(enemy, dmg);
 					if (!isPlayerControlled(attacker) && isPlayerControlled(enemy)) canvas.centerOn(enemy.x, enemy.y);
