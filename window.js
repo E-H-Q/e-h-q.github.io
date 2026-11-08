@@ -547,6 +547,8 @@ var WindowSystem = {
             traitKeys = def.traits?.length ? Object.keys(TRAIT_SPRITE_MAP).filter(k => def.traits.includes(k)) : null;
             if (traitKeys) push("", "TRAITS: ");
         } else if (helper.hasTrait(entity, "explode") && entity.turnsRemaining) {
+			push({danger: true, text: "Explosion damage: " + entity._damage});
+			push("Explosion radius: " + entity._radius);
             push(helper.hasTrait(entity, 'active') ? "Detonation Countdown: " + entity.turnsRemaining : "Countdown inactive.", "", "TRAITS: ");
         } else {
             const damage = getEntityStat(entity, "damage");
