@@ -230,9 +230,9 @@ var WindowSystem = {
         for (let slot = 0; slot < win.traitGrid.cols * win.traitGrid.rows; slot++) {
             const o = this.traitSlotOrigin(win, slot);
             const key = this.traitKeyAt(win, slot);
-            const has = win.traitGrid.keys ? true : !!helper.hasTrait(win.entity, key);
+            const has = (win.traitGrid.keys && win.entity.itemType) || !!helper.hasTrait(win.entity, key);
             if (key) drawTraitSprite(key, o.x, o.y, has, winTileSize());
-            if (key && traitFromItemOnly(win.entity, key)) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
+            if (key && (traitFromItemOnly(win.entity, key) || (win.traitGrid.keys && !has))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
             const hovered = slot === win.hoveredIndex;
             if (!hovered && win.isExamineWindow) continue;
             ctx.strokeStyle = hovered ? "rgba(255, 255, 0, 1)" : "rgba(255, 255, 255, 1)";
@@ -554,6 +554,8 @@ var WindowSystem = {
             const stub = i => ({ item: Object.assign({}, i, { x: entity.x, y: entity.y }) });
             const equipped = ['weapon', 'armor', 'accessory'].map(slot => entity.equipment?.[slot]).filter(Boolean);
             const carried = (entity.inventory || []).filter(i => i && !isItemEquipped(entity, i));
+            traitKeys.push(...new Set(carried.flatMap(i => getItemDef(i)?.type === "equipment" && getItemDef(i).traits || [])
+                .filter(k => TRAIT_SPRITE_MAP[k] && !traitKeys.includes(k))));
             push("HP: " + entity.hp + (entity.maxHp ? "/" + entity.maxHp : ""),
                 "Movement: " + entity.range,
                 "Attack Range: " + entity.attack_range,

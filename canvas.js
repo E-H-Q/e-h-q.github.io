@@ -143,8 +143,7 @@ const TRAIT_SPRITE_MAP = {
 
 // Granted by equipment only, not the entity's own traits.
 function traitFromItemOnly(entity, key) {
-	return !(entity.traits || []).includes(key) &&
-		Object.values(entity.equipment || {}).some(i => getItemDef(i)?.traits?.includes(key));
+	return Object.values(entity.equipment || {}).some(i => getItemDef(i)?.traits?.includes(key));
 }
 
 function traitAtSlot(slot) {
