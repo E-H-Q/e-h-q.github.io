@@ -216,8 +216,8 @@ var WindowSystem = {
 
     toggleTrait: function(win, slot) {
         const key = this.traitKeyAt(win, slot);
-        if (!key) return;
         const entity = win.entity;
+        if (!key || (entity.itemType && ENTITY_ONLY_TRAITS.includes(key))) return;
         if (!entity.traits) entity.traits = [];
         if (entity.traits.includes(key)) entity.traits = entity.traits.filter(t => t !== key);
         else if (!helper.hasTrait(entity, key)) entity.traits.push(key);
@@ -233,6 +233,7 @@ var WindowSystem = {
             const has = (win.traitGrid.keys && win.entity.itemType) || !!helper.hasTrait(win.entity, key);
             if (key) drawTraitSprite(key, o.x, o.y, has, winTileSize());
             if (key && (traitFromItemOnly(win.entity, key) || (win.traitGrid.keys && !has))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
+            if (key && win.entity.itemType && ENTITY_ONLY_TRAITS.includes(key)) drawCross(o.x, o.y, winTileSize(), true);
             const hovered = slot === win.hoveredIndex;
             if (!hovered && win.isExamineWindow) continue;
             ctx.strokeStyle = hovered ? "rgba(255, 255, 0, 1)" : "rgba(255, 255, 255, 1)";

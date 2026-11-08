@@ -141,9 +141,22 @@ const TRAIT_SPRITE_MAP = {
 	phase:      { row: 3, col: 6 }
 };
 
+const ENTITY_ONLY_TRAITS = ['player', 'charmed', 'active'];
+
 // Granted by equipment only, not the entity's own traits.
 function traitFromItemOnly(entity, key) {
 	return Object.values(entity.equipment || {}).some(i => getItemDef(i)?.traits?.includes(key));
+}
+
+function drawCross(x, y, size, opaque = false) {
+	ctx.strokeStyle = "rgba(255, 0, 0, " + (opaque ? 1 : 0.2) + ")";
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(x, y);
+	ctx.lineTo(x + size, y + size);
+	ctx.moveTo(x + size, y);
+	ctx.lineTo(x, y + size);
+	ctx.stroke();
 }
 
 function traitAtSlot(slot) {
@@ -309,14 +322,7 @@ var canvas = {
 				const screenX = i * tileSize;
 				const screenY = j * tileSize;
 				if (!helper.inBounds(worldX, worldY)) {
-					ctx.strokeStyle = "rgba(255, 0, 0, 0.2)";
-					ctx.lineWidth = 1;
-					ctx.beginPath();
-					ctx.moveTo(screenX, screenY);
-					ctx.lineTo(screenX + tileSize, screenY + tileSize);
-					ctx.moveTo(screenX + tileSize, screenY);
-					ctx.lineTo(screenX, screenY + tileSize);
-					ctx.stroke();
+					//drawCross(screenX, screenY, tileSize);
 				} else {
 					drawSprite('tiles', TILE_SPRITE_MAP.floor, screenX, screenY);
 				}
