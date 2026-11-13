@@ -106,10 +106,11 @@ var turns = {
         }
         hasDied = false;
         const cur = entities[currentEntityIndex];
+														
         if (net.guest && (currentEntityTurnsRemaining <= 0 || !isPlayerControlled(cur) || cur.following)) return net.drawPreview();
         if (currentEntityIndex >= entities.length) { currentEntityIndex = -1; currentEntityTurnsRemaining = 0; this._roundReset(); }
 
-        if (currentEntityTurnsRemaining <= 0) { // ONLY RUNS WHEN NON-PLAYER ENTITIES ARE ALSO PRESENT!? NEEDS TO TRIGGER AFTER *ALL* ENTITY TURNS!!!
+        if (currentEntityTurnsRemaining <= 0) {
             const previousEntity = entities[currentEntityIndex];
             const hasEnemies = allEnemies.some(e => this.engaged(e));
             const isLastPlayer = previousEntity && isPlayerControlled(previousEntity) && !previousEntity.following && currentEntityIndex === allPlayers.length - 1;
@@ -176,7 +177,8 @@ var turns = {
                 currentEntityIndex = nextIdx();
                 const wrapped = currentEntityIndex < 0;
                 if (wrapped) {
-                    entities.forEach(e => e.has_acted = false);
+                    //entities.forEach(e => e.has_acted = false);
+					entities.forEach(e => { e.has_acted = !!e.stunned; delete e.stunned; });
                     this._roundReset();
                     currentEntityIndex = nextIdx();
                 }

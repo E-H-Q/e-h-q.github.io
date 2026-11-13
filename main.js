@@ -77,6 +77,7 @@ var entityTraits = {
 	lifesteal:  { name: "Life Steal", description: "Heals for damage dealt by attacks" },
 	canBreach:  { name: "Breach",     description: "Attacks damage walls. Shoot through 1 tile." },
 	canDestroy: { name: "Destroy",    description: "Attacks destroy walls. Shoot through 1 tile." },
+	stun: 		{ name: "Stun",    	  description: "Causes hit target to lose their next turn." },
 	fireDef:    { name: "Fire Defense", description: "Immune to fire damage" },
 	dashAttack: { name: "Dash Attack",description: "(Ability) Dash through enemies" },
 	magDump:   { name: "Mag Dump",    description: "(Ability) Fire remaining ammo" },
@@ -293,7 +294,7 @@ var abilityTypes = {
 		name: "Detonate",
 		type: "offensive",
 		ap: 1,
-		aimStyle: "standard",
+		aimStyle: "direct",
 		description: "Detonate a grenade in sight.",
 		targets: function(entity) {
 			return allEnemies.filter(e => helper.isGrenadeEntity(e) && e.hp > 0 &&

@@ -20,6 +20,7 @@ const SPRITE_CHARM_STATUS = 13;
 const SPRITE_UNAWARE = 14;
 const SPRITE_FLYING = 15;
 const SPRITE_LEAD = 16;
+const SPRITE_HAS_ACTED = 17;
 
 const TILE_SPRITE_MAP = {
 	wall:     { row: 0, col: 0 },
@@ -132,6 +133,7 @@ const TRAIT_SPRITE_MAP = {
 	lifesteal:  { row: 2, col: 1 },
 	canBreach:  { row: 2, col: 2 },
 	canDestroy: { row: 2, col: 3 },
+	stun: { row: 2, col: 4 },
 	dashAttack: { row: 3, col: 0 },
 	magDump:    { row: 3, col: 1 },
 	charm:      { row: 3, col: 2 },
@@ -481,6 +483,7 @@ var canvas = {
 		if (helper.hasTrait(entity, 'charmed')) {
 			for (let i = 0; i < entity.charmRounds; i++) sprite(SPRITE_CHARM_STATUS, i * 3);
 		}
+		if (entity.has_acted) sprite(SPRITE_HAS_ACTED); // Used bc stun sets has_acted to true. Looks good to indicate who's taken their turn tho...
 	},
 
 	// Turn-order overlays: remaining action points, and markers over this entity's followers.

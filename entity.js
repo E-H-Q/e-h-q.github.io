@@ -115,7 +115,8 @@ const EntitySystem = {
 			this._explosionQueue.push({
 				name: attacker.name,
 				x: targetX, y: targetY,
-				traits: ['explode', ...['canDestroy', 'immolate'].filter(t => helper.hasTrait(attacker, t))],
+				//traits: ['explode', ...['canDestroy', 'immolate'].filter(t => helper.hasTrait(attacker, t))],
+				traits: ['explode', ...['canDestroy', 'immolate', 'stun'].filter(t => helper.hasTrait(attacker, t))],
 				_damage: getEntityStat(attacker, 'damage'),
 				_radius: weaponDef.areaRadius
 			});
@@ -139,8 +140,14 @@ const EntitySystem = {
 					enemy.lastAttacker = attacker;
 					if (enemy.seenX !== undefined) { enemy.seenX = attacker.x; enemy.seenY = attacker.y; }
 					console.log(attacker.name + " hits " + enemy.name + " for " + dmg + " DMG!");
-					if (helper.hasTrait(attacker, 'lifesteal')) {
-						if (enemy.name == "Grenade" && enemy.active) return; // No lifesteal when shooting grenades
+
+					if (helper.hasTrait(attacker, "stun") && !helper.isGrenadeEntity(enemy)) { // cant stun grenades
+						if (enemy.has_acted || entities[currentEntityIndex] === enemy) enemy.stunned = true;
+						else enemy.has_acted = true;
+						console.log(enemy.name + " is Stunned!");
+					}
+
+					if (helper.hasTrait(attacker, 'lifesteal') && !helper.isGrenadeEntity(enemy)) {  // No lifesteal HP gain when shooting grenades
 						//dmg = Math.min(dmg, enemy.hp);
 						if (enemy.hp < 0) dmg += enemy.hp;
 						attacker.hp += dmg;
@@ -243,6 +250,7 @@ const EntitySystem = {
 	_processBatchExplosions: function() {
 		if (this._explosionPending || !this._explosionQueue.length) return;
 		this._explosionPending = true;
+		this._actor = entities[currentEntityIndex];
 
 		const delay = parseInt(document.getElementById("turn-delay").value) || 0;
 		const firstGrenade = this._explosionQueue[0];
@@ -275,18 +283,25 @@ const EntitySystem = {
 
 		const blastTiles = collectAreaTiles(ex, ey, r);
 		canvas.explosionAnim(ex, ey, blastTiles);
-
-		//if (helper.hasTrait(grenade, 'canDestroy')) {
-			for (const tile of blastTiles) {
-				removeWall(tile.x, tile.y, w => !FLOOR_TILES.has(w.type) && !w.permanent);
-			}
-		//}
+		for (const tile of blastTiles) {
+			removeWall(tile.x, tile.y, w => !FLOOR_TILES.has(w.type) && !w.permanent);
+		}
 
 		for (const entity of getEntitiesInTiles(blastTiles)) {
 			if (entity === grenade) continue;
 			const dmg = Math.max(1, damage - getEntityStat(entity, 'armor'));
 			console.log(entity.name + " takes " + dmg + " explosion damage!");
 			entity.hp -= dmg;
+		
+			if (helper.hasTrait(grenade, "stun")) {
+				if (entity.has_acted || this._actor === entity) entity.stunned = true;
+				else entity.has_acted = true;
+				console.log(entity.name + " is stunned from the explosion!"); // duplicated console.log here but whatevs
+				if (this._actor === entity) {
+					currentEntityTurnsRemaining = 0; // If hit by stun during turn, end turn.
+				}
+			}
+		
 			spillBlood(entity, dmg);
 			if (entity.hp <= 0) this.death(entity);
 		}
