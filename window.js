@@ -296,6 +296,15 @@ var WindowSystem = {
         if (g && helper.hasTrait(g, 'explode')) canvas.grenadeOutline(g);
 
         const height = menu.options.length * menu.itemHeight + menu.padding * 2;
+		
+		if (g && g.hp && !helper.isGrenadeEntity(g)) {
+			ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+			ctx.fillRect(menu.x + (menu.width / 2), menu.y - 18, menu.width / 2, 18);
+			ctx.fillStyle = "rgba(255, 255, 255, 1)";
+			ctx.font = 'bold 16px serif';
+			ctx.textAlign = 'left';
+			ctx.fillText(g.hp + "/" + g.maxHp + " HP", menu.x + (menu.width / 2), menu.y - 5);
+		}
 
         ctx.fillStyle = menu === activeContextMenu ? "rgba(0, 0, 0, 0.75)" : "#000000";
         ctx.fillRect(menu.x, menu.y, menu.width, height);

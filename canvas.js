@@ -170,6 +170,12 @@ function traitAtSlot(slot) {
 // Row 0 = player, Row 1 = enemies (default, defensive, aggressive), Row 2 = death anim, grave
 const ENTITY_SPRITE_MAP = {
 	player:     { row: 0, col: 0 },
+	hp_full: {row: 0, col: 1},
+	hp_notfull: {row: 0, col: 2},
+	hp_75: {row: 0, col: 3},
+	hp_50: {row: 0, col: 4},
+	hp_25: {row: 0, col: 5},
+	hp_empty: {row: 0, col: 6},
 	enemy:      { row: 1, col: 0 },
 	defensive:  { row: 1, col: 1 },
 	aggressive: { row: 1, col: 2 },
@@ -515,12 +521,22 @@ var canvas = {
 		ctx.globalAlpha = 1.0;
 		canvas.drawStatusSprites(entity, screenX, screenY);
 
+		/*
 		if (!isZoomedOut) {
 			ctx.fillStyle = "rgba(255, 255, 255, 1)";
 			ctx.font = '16px serif';
 			ctx.textAlign = 'left';
 			ctx.fillText(entity.hp, screenX, screenY + tileSize);
 		}
+		*/
+		
+		
+		if (entity.hp > 0 && !helper.isGrenadeEntity(entity)) {
+			const pct = entity.hp / entity.maxHp;
+			const bar = pct >= 1 ? 'hp_full' : pct > 0.75 ? 'hp_notfull' : pct > 0.5 ? 'hp_75' : pct > 0.25 ? 'hp_50' : pct >= 0.1 ? 'hp_25' : 'hp_empty';
+			drawSprite('entities', ENTITY_SPRITE_MAP[bar], screenX, screenY);
+		}
+		
 		ctx.filter = 'none';
 
 		canvas.drawTurnIndicators(entity, screenX, screenY);
