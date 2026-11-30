@@ -166,8 +166,8 @@ function traitAtSlot(slot) {
 		TRAIT_SPRITE_MAP[k].row * TRAIT_GRID_COLS + TRAIT_SPRITE_MAP[k].col === slot) || null;
 }
 
-// Entity sprites from entities.png, 32x32 sprites on a 3x3 grid.
-// Row 0 = player, Row 1 = enemies (default, defensive, aggressive), Row 2 = death anim, grave
+// Entity sprites from entities.png, 32x32 sprites on a 7x4 grid.
+// Row 0 = player, Row 1 = enemies (default, defensive, aggressive), Row 2 = death anim, Row 3 = enemy presets
 const ENTITY_SPRITE_MAP = {
 	player:     { row: 0, col: 0 },
 	hp_full: {row: 0, col: 1},
@@ -179,7 +179,13 @@ const ENTITY_SPRITE_MAP = {
 	enemy:      { row: 1, col: 0 },
 	defensive:  { row: 1, col: 1 },
 	aggressive: { row: 1, col: 2 },
-	death:      { row: 2, col: 0 }
+	death:      { row: 2, col: 0 },
+	kkimp:        { row: 3, col: 0 },
+	stunner:      { row: 3, col: 1 },
+	wraith:       { row: 3, col: 2 },
+	gaurd:        { row: 3, col: 3 },
+	gunner:       { row: 3, col: 4 },
+	firebreather: { row: 3, col: 5 }
 };
 
 // explosion.png: corner, edge, cornerfill, inner, center. Missing sides (N=1,E=2,S=4,W=8) -> [col, quarter turns]
@@ -213,6 +219,7 @@ function spillBlood(entity, dmg) {
 // Sprites follow original allegiance: charmed entities keep their pre-charm sprite.
 // Aggressive wins over defensive when an enemy carries both.
 function entitySpriteId(e) {
+	if (e.type) return e.type;
 	const t = (e._precharm ? e._precharm.traits : e.traits) || [];
 	if (t.includes('player')) return "player";
 	if (t.includes('aggressive')) return "aggressive";

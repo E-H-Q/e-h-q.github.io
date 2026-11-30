@@ -502,7 +502,7 @@ var WindowSystem = {
         const push = (...lines) => lines.forEach(text => stats.push(typeof text === "string" ? { text } : text));
         let traitKeys = Object.keys(TRAIT_SPRITE_MAP).filter(k => helper.hasTrait(entity, k));
 
-        if (entity.type) {
+        if (entity.type && !entity.name) {
             traitKeys = null;
             switch (entity.type) {
                 case "wall":

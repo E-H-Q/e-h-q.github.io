@@ -484,6 +484,46 @@ var enemy = {
 	traits: []
 };
 
+// attack_range is base; equipped item bonuses are applied on spawn
+var enemyPresets = {
+	kkimp: {
+		name: "kamikaze imp", hp: 10, range: 4, attack_range: 1, throw_range: 6, hit_near: 80, hit_far: 60, turns: 2,
+		trait: "aggressive", traits: ['explode'],
+		items: [{itemType: 'grenade', quantity: 5}]
+	},
+	stunner: {
+		name: "stunner", hp: 25, range: 4, attack_range: 6, throw_range: 6, hit_near: 80, hit_far: 60, turns: 2,
+		trait: "defensive", traits: ['stun', 'shield', 'phase'],
+		items: [{itemType: 'healthPotion', quantity: 1}]
+	},
+	wraith: {
+		name: "wraith", hp: 35, range: 5, attack_range: 3, throw_range: 6, hit_near: 80, hit_far: 40, turns: 2,
+		trait: "aggressive", traits: ['dashAttack', 'lifesteal'],
+		items: [{itemType: 'knife', effects: [{stat: "damage", value: 13}], displayName: "Scythe"}]
+	},
+	gaurd: {
+		name: "Gaurd", hp: 50, range: 3, attack_range: 3, throw_range: 6, hit_near: 80, hit_far: 60, turns: 2,
+		trait: "defensive", traits: ['shield', 'canBreach'],
+		items: [{itemType: 'shotgun', effects: [{stat: "damage", value: 10}]}]
+	},
+	gunner: {
+		name: "gunner", hp: 45, range: 3, attack_range: 1, throw_range: 6, hit_near: 70, hit_far: 60, turns: 2,
+		trait: "aggressive", traits: ['magDump'],
+		items: [{itemType: 'machinegun', effects: [{stat: "damage", value: 5}, {stat: "attack_range", value: 1}]}, {itemType: 'grenade', quantity: 2}]
+	},
+	firebreather: {
+		name: "firebreather", hp: 45, range: 2, attack_range: 4, throw_range: 6, hit_near: 90, hit_far: 20, turns: 2,
+		trait: "aggressive", traits: ['fireDef'],
+		items: [{itemType: 'shotgun', traits: ['fireDef', 'immolate'], displayName: "Flame Thrower"}, {itemType: 'scope'}]
+	}
+};
+
+function onPresetChange() {
+	const p = enemyPresets[document.getElementById('spawn_preset').value] || enemy;
+	['name', 'hp', 'range', 'attack_range', 'throw_range', 'hit_near', 'hit_far', 'turns'].forEach(k => document.getElementById('spawn_' + k).value = p[k]);
+	document.getElementById('spawn_trait').value = p.trait || "default";
+}
+
 var allEnemies = [];
 var allPlayers = [player]; // All player-controlled entities; player is always allPlayers[0]
 var entities = [];
@@ -563,6 +603,8 @@ function spawnEnemy() {
 	const hitFar = parseInt(document.getElementById('spawn_hit_far').value) || 40;
 	const turnsVal = parseInt(document.getElementById('spawn_turns').value) || 2;
 	const trait = document.getElementById('spawn_trait').value || "default";
+	const type = document.getElementById('spawn_preset').value;
+	const preset = enemyPresets[type];
 
 	let spawnX = null, spawnY = null;
 
@@ -602,12 +644,20 @@ function spawnEnemy() {
 			turns: turnsVal,
 			seenX: 0, seenY: 0,
 			inventory: new Array(maxInventorySlots).fill(null),
-			traits: [trait],
+			traits: [trait, ...(preset ? preset.traits : [])],
 			maxHp: hp,
 			lastAttacker: null,
 			following: null,
 			has_acted: false
 		};
+		if (preset) {
+			newEnemy.type = type;
+			preset.items.forEach(i => {
+				const slot = findFirstEmptySlot(newEnemy);
+				newEnemy.inventory[slot] = Object.assign(structuredClone(i), {id: nextItemId++});
+				if (itemTypes[i.itemType].type === "equipment") equipItem(newEnemy, slot);
+			});
+		}
 		allEnemies.push(newEnemy);
 		if (!edit.checked && EntitySystem.hasLOS(newEnemy, player.x, player.y)) {
 			newEnemy.seenX = player.x;
