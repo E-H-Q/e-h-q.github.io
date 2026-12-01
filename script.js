@@ -874,6 +874,7 @@ function load_map() {
 		const ents = allEntities();
 		ents.forEach(e => {
 			e.has_acted = false;
+			e.maxHp ??= e.hp;
 			if (typeof e.following === 'number') {
 				e.following = ents[e.following] || null;
 			} else {

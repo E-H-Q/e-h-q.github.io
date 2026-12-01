@@ -138,6 +138,17 @@
 					<div id="controls-row">
 						<fieldset id="enemy-settings">
 							<legend>Enemy Settings</legend>
+							<label>Preset:
+								<select id="spawn_preset" onchange="onPresetChange()" style="width: 100px;" autocomplete="off">
+									<option value="none" selected>none</option>
+									<option value="kkimp">kamikaze imp</option>
+									<option value="stunner">stunner</option>
+									<option value="wraith">wraith</option>
+									<option value="gaurd">gaurd</option>
+									<option value="gunner">gunner</option>
+									<option value="firebreather">firebreather</option>
+								</select>
+							</label><br>
 							<label>Name: <input type="text" id="spawn_name" value="enemy" autocomplete="off" style="width: 80px;"></label><br>
 							<label>HP: <input type="number" id="spawn_hp" value="15" autocomplete="off" style="width: 50px;"></label><br>
 							<label>X: <input type="number" id="spawn_x" value="2" placeholder="auto" autocomplete="off" style="width: 50px;"></label>
