@@ -293,7 +293,10 @@ var WindowSystem = {
         if (!menu) return;
 
         const g = entities.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY);
+        const gnade = allEnemies.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY); // show outline for gnades under the clicked entity
+		
         if (g && helper.hasTrait(g, 'explode')) canvas.grenadeOutline(g);
+        if (gnade && helper.hasTrait(gnade, 'explode')) canvas.grenadeOutline(gnade);
 
         const height = menu.options.length * menu.itemHeight + menu.padding * 2;
 		
