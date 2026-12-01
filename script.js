@@ -360,11 +360,6 @@ function update() {
 
 	if (adjacentSelect && isPlayerControlled(currentEntity)) {
 		renderScene(); // repaint the scene to wipe the movement overlay, then tint the selectable tiles
-		allEnemies.forEach(g => {
-			if (helper.isGrenadeEntity(g) && helper.hasTrait(g, 'active') && valid.some(v => v.x === g.x && v.y === g.y)) {
-				canvas.grenadeOutline(g);
-			}
-		});
 		canvas.drawAdjacentSelect();
 	} else { // GRENADE THROWING! (also used for the psuedo attack mode when throwing inventory items.)
 		if (action.value === "attack" && window.cursorWorldPos && window.throwingGrenadeIndex !== undefined) {
@@ -532,7 +527,7 @@ function pickupEntries(x, y) {
 		groups.set(k, (groups.get(k) || []).concat(i));
 	});
 	return [...groups.values()].map(items => ({ itemType: items[0].itemType, items, count: items.length, item: Object.assign({}, items[0], {quantity: items.length}) }))
-		.concat(allEnemies.filter(g => helper.isGrenadeEntity(g) && g.hp > 0 && g.x === x && g.y === y).map(g => ({
+		.concat(helper.grenadesAt(x, y).map(g => ({
 			itemType: 'grenade', items: [], count: 1, _grenadeEntity: g,
 			item: { itemType: 'grenade', isLive: helper.hasTrait(g, 'active'), turnsRemaining: g.turnsRemaining }
 		})));
@@ -874,6 +869,7 @@ function load_map() {
 		const ents = allEntities();
 		ents.forEach(e => {
 			e.has_acted = false;
+			e.maxHp ??= e.hp;
 			if (typeof e.following === 'number') {
 				e.following = ents[e.following] || null;
 			} else {

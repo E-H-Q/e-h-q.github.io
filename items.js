@@ -530,9 +530,7 @@ function pickupItem(entity, x, y) {
 	const inv = getInventory(entity);
 
 	if (isPlayerControlled(entity)) {
-		const itemsAtLocation = helper.itemsAt(x, y);
-		const grenadesAtLocation = allEnemies.filter(e => helper.isGrenadeEntity(e) && e.hp > 0 && e.x === x && e.y === y);
-		if (itemsAtLocation.length > 0 || grenadesAtLocation.length > 0) {
+		if (helper.hasGrabbableAt(x, y)) {
 			if (typeof showItemPickupWindow !== 'undefined') showItemPickupWindow(x, y);
 			return true;
 		}

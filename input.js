@@ -1278,7 +1278,8 @@ var input = {
         }
         else if (clickedWall) displayName = clickedWall.graveName || clickedWall.type || "Wall";
 
-        options.push({ text: displayName.toUpperCase() });
+        const n = helper.isGrenadeEntity(clickedEntity) ? helper.grenadesAt(clickedEntity.x, clickedEntity.y).length : 0;
+        options.push({ text: displayName.toUpperCase() + (n > 1 ? " (x" + n + ")" : "") });
         if (clickedObject == activeEnt) options[0].text += " (current)";
         
         if (clickedObject) options.push({

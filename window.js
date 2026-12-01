@@ -293,9 +293,21 @@ var WindowSystem = {
         if (!menu) return;
 
         const g = entities.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY);
+        const gnade = allEnemies.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY); // show outline for gnades under the clicked entity
+		
         if (g && helper.hasTrait(g, 'explode')) canvas.grenadeOutline(g);
+        if (gnade && helper.hasTrait(gnade, 'explode')) canvas.grenadeOutline(gnade);
 
         const height = menu.options.length * menu.itemHeight + menu.padding * 2;
+		
+		if (g && g.hp && !helper.isGrenadeEntity(g)) {
+			ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+			ctx.fillRect(menu.x + (menu.width / 2), menu.y - 18, menu.width / 2, 18);
+			ctx.fillStyle = "rgba(255, 255, 255, 1)";
+			ctx.font = 'bold 16px serif';
+			ctx.textAlign = 'left';
+			ctx.fillText(g.hp + "/" + g.maxHp + " HP", menu.x + (menu.width / 2), menu.y - 5);
+		}
 
         ctx.fillStyle = menu === activeContextMenu ? "rgba(0, 0, 0, 0.75)" : "#000000";
         ctx.fillRect(menu.x, menu.y, menu.width, height);
@@ -450,6 +462,8 @@ var WindowSystem = {
                 canvas.drawStatusSprites(entity, spriteX, spriteY, spriteSize);
             }
             title = entity.name;
+            const n = helper.isGrenadeEntity(entity) ? helper.grenadesAt(entity.x, entity.y).length : 0;
+            if (n > 1) title += " (x" + n + ")";
         } else if (entity.type) {
             drawWall(entity, spriteX, spriteY, spriteSize);
             title = entity.graveName || entity.type;
@@ -493,7 +507,7 @@ var WindowSystem = {
         const push = (...lines) => lines.forEach(text => stats.push(typeof text === "string" ? { text } : text));
         let traitKeys = Object.keys(TRAIT_SPRITE_MAP).filter(k => helper.hasTrait(entity, k));
 
-        if (entity.type) {
+        if (entity.type && !entity.name) {
             traitKeys = null;
             switch (entity.type) {
                 case "wall":

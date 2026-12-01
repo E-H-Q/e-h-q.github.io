@@ -166,14 +166,26 @@ function traitAtSlot(slot) {
 		TRAIT_SPRITE_MAP[k].row * TRAIT_GRID_COLS + TRAIT_SPRITE_MAP[k].col === slot) || null;
 }
 
-// Entity sprites from entities.png, 32x32 sprites on a 3x3 grid.
-// Row 0 = player, Row 1 = enemies (default, defensive, aggressive), Row 2 = death anim, grave
+// Entity sprites from entities.png, 32x32 sprites on a 7x4 grid.
+// Row 0 = player, Row 1 = enemies (default, defensive, aggressive), Row 2 = death anim, Row 3 = enemy presets
 const ENTITY_SPRITE_MAP = {
 	player:     { row: 0, col: 0 },
+	hp_full: {row: 0, col: 1},
+	hp_notfull: {row: 0, col: 2},
+	hp_75: {row: 0, col: 3},
+	hp_50: {row: 0, col: 4},
+	hp_25: {row: 0, col: 5},
+	hp_empty: {row: 0, col: 6},
 	enemy:      { row: 1, col: 0 },
 	defensive:  { row: 1, col: 1 },
 	aggressive: { row: 1, col: 2 },
-	death:      { row: 2, col: 0 }
+	death:      { row: 2, col: 0 },
+	kkimp:        { row: 3, col: 0 },
+	stunner:      { row: 3, col: 1 },
+	wraith:       { row: 3, col: 2 },
+	gaurd:        { row: 3, col: 3 },
+	gunner:       { row: 3, col: 4 },
+	firebreather: { row: 3, col: 5 }
 };
 
 // explosion.png: corner, edge, cornerfill, inner, center. Missing sides (N=1,E=2,S=4,W=8) -> [col, quarter turns]
@@ -207,6 +219,7 @@ function spillBlood(entity, dmg) {
 // Sprites follow original allegiance: charmed entities keep their pre-charm sprite.
 // Aggressive wins over defensive when an enemy carries both.
 function entitySpriteId(e) {
+	if (e.type) return e.type;
 	const t = (e._precharm ? e._precharm.traits : e.traits) || [];
 	if (t.includes('player')) return "player";
 	if (t.includes('aggressive')) return "aggressive";
@@ -380,6 +393,14 @@ var canvas = {
 			if (itemTypes[item.itemType]?.type === "consumable") stack.push(item);
 			else stack.unshift(item);
 		});
+		allEnemies.forEach(g => {
+			if (!helper.isGrenadeEntity(g) || g.hp < 1) return;
+			const key = g.x + ',' + g.y;
+			if (!tileMap.has(key)) tileMap.set(key, []);
+			const stack = tileMap.get(key), top = stack[stack.length - 1];
+			if (helper.isGrenadeEntity(top) && top.turnsRemaining <= g.turnsRemaining) stack.splice(-1, 0, g);
+			else stack.push(g);
+		});
 
 		tileMap.forEach((tileItems, key) => {
 			if (onlyTiles && !onlyTiles.has(key)) return;
@@ -390,7 +411,14 @@ var canvas = {
 
 			if (occupied.has(key)) ctx.globalAlpha = 0.5;
 
-			drawSprite('items', ITEM_SPRITE_MAP[topItem.itemType], screenX, screenY);
+			const live = helper.isGrenadeEntity(topItem);
+			drawSprite('items', ITEM_SPRITE_MAP[live ? 'grenadeLive' : topItem.itemType], screenX, screenY);
+			if (live && helper.hasTrait(topItem, 'active')) {
+				ctx.fillStyle = "#FF0000";
+				ctx.font = "bold " + (tileSize / 2) + "px monospace";
+				ctx.textAlign = "center";
+				ctx.fillText(topItem.turnsRemaining.toString(), screenX + tileSize / 2, screenY + tileSize * 0.65);
+			}
 
 			// Draw "+" indicator for stacks
 			if (hasStack) {
@@ -515,12 +543,22 @@ var canvas = {
 		ctx.globalAlpha = 1.0;
 		canvas.drawStatusSprites(entity, screenX, screenY);
 
+		/*
 		if (!isZoomedOut) {
 			ctx.fillStyle = "rgba(255, 255, 255, 1)";
 			ctx.font = '16px serif';
 			ctx.textAlign = 'left';
 			ctx.fillText(entity.hp, screenX, screenY + tileSize);
 		}
+		*/
+		
+		
+		if (entity.hp > 0 && !helper.isGrenadeEntity(entity)) {
+			const pct = entity.hp / entity.maxHp;
+			const bar = pct >= 1 ? 'hp_full' : pct > 0.75 ? 'hp_notfull' : pct > 0.5 ? 'hp_75' : pct > 0.25 ? 'hp_50' : pct >= 0.1 ? 'hp_25' : 'hp_empty';
+			drawSprite('entities', ENTITY_SPRITE_MAP[bar], screenX, screenY);
+		}
+		
 		ctx.filter = 'none';
 
 		canvas.drawTurnIndicators(entity, screenX, screenY);
@@ -719,34 +757,10 @@ var canvas = {
 
 	enemy: () => {
 		allEnemies.forEach(entity => {
-			// Draw grenades (entities with explode trait)
-			if (helper.hasTrait(entity, 'explode') && entity.hp > 0 && entity.turnsRemaining) {
-				const screenX = toScreenX(entity.x);
-				const screenY = toScreenY(entity.y);
-				if (screenX >= -tileSize && screenX < c.width && screenY >= -tileSize && screenY < c.height) {
-					// If another living entity (e.g. the player) is on this tile, match
-					// canvas.items: draw at half opacity so the entity beneath stays visible.
-					const isOccupied = helper.entityAt(entity.x, entity.y, e => e !== entity);
-					if (isOccupied) ctx.globalAlpha = 0.5;
-					// Draw live grenade sprite
-					drawSprite('items', ITEM_SPRITE_MAP.grenadeLive, screenX, screenY);
-					// Red countdown number — only while active
-					if (helper.hasTrait(entity, 'active')) {
-						ctx.fillStyle = "#FF0000";
-						ctx.font = "bold " + (tileSize / 2) + "px monospace";
-						ctx.textAlign = "center";
-						ctx.fillText(entity.turnsRemaining.toString(),
-							screenX + tileSize / 2,
-							screenY + tileSize * 0.65);
-					}
-					ctx.globalAlpha = 1.0;
-				}
-			} else { // not grenade
-				if (entity.hp >= 1) { // player controlled entities always get the player sprite, this will need to change down the line.
-					const color = isPlayerControlled(entity) ? (entity.playerColor || "rgba(0, 0, 255, 0.5)") : "rgba(0, 0, 0, 0)";
-					const sprite = entitySpriteId(entity);
-					canvas.drawEntity(entity, color, sprite);
-				}
+			if (entity.hp >= 1 && !helper.isGrenadeEntity(entity)) { // player controlled entities always get the player sprite, this will need to change down the line.
+				const color = isPlayerControlled(entity) ? (entity.playerColor || "rgba(0, 0, 255, 0.5)") : "rgba(0, 0, 0, 0)";
+				const sprite = entitySpriteId(entity);
+				canvas.drawEntity(entity, color, sprite);
 			}
 		});
 	},
