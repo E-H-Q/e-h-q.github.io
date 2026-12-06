@@ -511,7 +511,7 @@ var canvas = {
 		if (helper.hasTrait(entity, 'charmed')) {
 			for (let i = 0; i < entity.charmRounds; i++) sprite(SPRITE_CHARM_STATUS, i * 3);
 		}
-		if (entity.has_acted) sprite(SPRITE_HAS_ACTED); // Used bc stun sets has_acted to true. Looks good to indicate who's taken their turn tho...
+		if (entity.has_acted && !entity.following) sprite(SPRITE_HAS_ACTED); // Used bc stun sets has_acted to true. Looks good to indicate who's taken their turn tho...
 	},
 
 	// Turn-order overlays: remaining action points, and markers over this entity's followers.
