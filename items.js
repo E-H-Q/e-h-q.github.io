@@ -235,6 +235,7 @@ function pullGrenadePin(entity, slotIdx) {
 	const item = inv[slotIdx];
 	if (!item || item.itemType !== 'grenade' || item.isLive) return -1;
 	const liveGrenade = Object.assign(structuredClone(item), {id: nextItemId++, isLive: true, turnsRemaining: getItemDef(item).fuse, quantity: 1});
+	if (liveGrenade.traits) liveGrenade.traits.push("explode", "active"); // hacky fix: shows explode & active traits when examining unthrown active Gnade
 	if (item.quantity > 1) {
 		let destIdx = findFirstEmptyHotbarSlot(entity);
 		if (destIdx < 0) destIdx = findFirstEmptySlot(entity);

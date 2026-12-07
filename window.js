@@ -235,7 +235,9 @@ var WindowSystem = {
             const has = (win.traitGrid.keys && win.entity.itemType) || !!helper.hasTrait(win.entity, key);
             if (key) drawTraitSprite(key, o.x, o.y, has, winTileSize());
             if (key && (traitFromItemOnly(win.entity, key) || (win.traitGrid.keys && !has))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
-            if (key && win.entity.itemType && ENTITY_ONLY_TRAITS.includes(key)) drawCross(o.x, o.y, winTileSize(), true);
+			
+            if (key && edit.checked && win.entity.itemType && ENTITY_ONLY_TRAITS.includes(key)) drawCross(o.x, o.y, winTileSize(), true); // Draws red X. Not for traits in examine windows
+			
             const src = win.cells.filter(cell => getItemDef(cell.item)?.traits?.includes(key) && (cell.equipped ? traitFromItemOnly(win.entity, key) : !has));
             if (slot === win.hoveredIndex) win.linkedCells = src;
             const hovered = slot === win.hoveredIndex || src.includes(win.cells[win.hoverCell]);

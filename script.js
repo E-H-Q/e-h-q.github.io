@@ -468,7 +468,7 @@ if (selection._grenadeEntity) {
 					allEnemies.push(g);
 					return;
 				}
-				inv[emptySlot] = { itemType: 'grenade', id: nextItemId++, isLive: true, turnsRemaining: g.turnsRemaining, quantity: 1 };
+				inv[emptySlot] = { itemType: 'grenade', id: nextItemId++, isLive: true, turnsRemaining: g.turnsRemaining, quantity: 1, traits: g.traits };
 				console.log(activeEnt.name + " picked up a live grenade!");
 			}
 			return;
