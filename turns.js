@@ -361,7 +361,7 @@ var turns = {
                 if (targetingTiles.length > 0) {
                     if (getWeaponAimStyle(currentEntity) === 'direct') {
                         const isBreach = helper.hasTrait(currentEntity, 'canBreach') || helper.hasTrait(currentEntity, 'canDestroy');
-                        canvas.los(targetingTiles, !isBreach);
+                        canvas.los(targetingTiles, !isBreach, targetingTiles.filter(t => !helper.entityAt(t.x, t.y)));
                         const cursorInPath = targetingTiles.some(t => t.x === cursorX && t.y === cursorY);
                         const atCursor = cursorInPath ?
                             helper.entityAt(cursorX, cursorY) : null;
