@@ -1098,11 +1098,6 @@ var input = {
                 break;
 
             default:
-                if (currentEntityTurnsRemaining <= 0) {
-                    if (typeof processInventoryGrenades !== 'undefined') {
-                        processInventoryGrenades(activeEnt);
-                    }
-                }
                 update();
         }
     },

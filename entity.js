@@ -143,7 +143,7 @@ const EntitySystem = {
 
 					if (helper.hasTrait(attacker, "stun") && !helper.isGrenadeEntity(enemy)) { // cant stun grenades
 						if (enemy.has_acted || entities[currentEntityIndex] === enemy) enemy.stunned = true;
-						else enemy.has_acted = true;
+						else enemy.has_acted = 'stun';
 						console.log(enemy.name + " is Stunned!");
 					}
 
@@ -250,7 +250,6 @@ const EntitySystem = {
 	_processBatchExplosions: function() {
 		if (this._explosionPending || !this._explosionQueue.length) return;
 		this._explosionPending = true;
-		this._actor = entities[currentEntityIndex];
 
 		const delay = parseInt(document.getElementById("turn-delay").value) || 0;
 		const firstGrenade = this._explosionQueue[0];
@@ -294,12 +293,11 @@ const EntitySystem = {
 			entity.hp -= dmg;
 		
 			if (helper.hasTrait(grenade, "stun")) {
-				if (entity.has_acted || this._actor === entity) entity.stunned = true;
-				else entity.has_acted = true;
+				const isCurrent = entities[currentEntityIndex] === entity;
+				if (entity.has_acted || isCurrent) entity.stunned = true;
+				else entity.has_acted = 'stun';
 				console.log(entity.name + " is stunned from the explosion!"); // duplicated console.log here but whatevs
-				if (this._actor === entity) {
-					currentEntityTurnsRemaining = 0; // If hit by stun during turn, end turn.
-				}
+				if (isCurrent) currentEntityTurnsRemaining = 0;
 			}
 		
 			spillBlood(entity, dmg);

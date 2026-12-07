@@ -139,11 +139,6 @@ var turns = {
                     console.log("Exited peek mode.");
                 }
 
-                // Process inventory grenades only when an entity's ALL turns are consumed
-                if (previousEntity && typeof processInventoryGrenades !== 'undefined') {
-                    processInventoryGrenades(previousEntity);
-                }
-
                 // Apply fire/water effects from the tile the entity is currently standing on
                 helper.tileEffects(previousEntity);
 
@@ -176,9 +171,12 @@ var turns = {
                 const nextIdx = () => entities.findIndex(e => !e.has_acted && this.shouldProcessEntity(e));
                 currentEntityIndex = nextIdx();
                 const wrapped = currentEntityIndex < 0;
-                if (wrapped) {
-                    //entities.forEach(e => e.has_acted = false);
-					entities.forEach(e => { e.has_acted = !!e.stunned; delete e.stunned; });
+                for (let pass = 0; pass < 2 && currentEntityIndex < 0; pass++) { // 2nd pass: everyone stunned, skip the round
+					[...entities].forEach(e => {
+						if (e.has_acted === 'stun') { helper.tileEffects(e); helper.applyStatusEffects(e); }
+						if (!pass) processInventoryGrenades(e);
+					});
+					entities.forEach(e => { e.has_acted = e.stunned ? 'stun' : false; delete e.stunned; });
                     this._roundReset();
                     currentEntityIndex = nextIdx();
                 }
