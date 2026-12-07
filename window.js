@@ -45,9 +45,10 @@ var WindowSystem = {
 
             const T = winTileSize();
             win.cells.forEach((cell, i) => {
+                const lit = i === win.hoverCell || win.linkedCells?.includes(cell);
                 canvas.itemSlot(cell.item, cell.x, cell.y, T);
-                ctx.strokeStyle = i === win.hoverCell ? "rgba(255, 255, 0, 1)" : "#ffffff";
-                ctx.lineWidth = i === win.hoverCell ? 2 : 1;
+                ctx.strokeStyle = lit ? "rgba(255, 255, 0, 1)" : "#ffffff";
+                ctx.lineWidth = lit ? 2 : 1;
                 ctx.strokeRect(cell.x + 0.5, cell.y + 0.5, T - 1, T - 1);
             });
 
@@ -227,6 +228,7 @@ var WindowSystem = {
     },
 
     drawTraitsWindow: function(win) {
+        win.linkedCells = [];
         for (let slot = 0; slot < win.traitGrid.cols * win.traitGrid.rows; slot++) {
             const o = this.traitSlotOrigin(win, slot);
             const key = this.traitKeyAt(win, slot);
@@ -234,12 +236,16 @@ var WindowSystem = {
             if (key) drawTraitSprite(key, o.x, o.y, has, winTileSize());
             if (key && (traitFromItemOnly(win.entity, key) || (win.traitGrid.keys && !has))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
             if (key && win.entity.itemType && ENTITY_ONLY_TRAITS.includes(key)) drawCross(o.x, o.y, winTileSize(), true);
-            const hovered = slot === win.hoveredIndex;
+            const src = win.cells.filter(cell => getItemDef(cell.item)?.traits?.includes(key) && (cell.equipped ? traitFromItemOnly(win.entity, key) : !has));
+            if (slot === win.hoveredIndex) win.linkedCells = src;
+            const hovered = slot === win.hoveredIndex || src.includes(win.cells[win.hoverCell]);
             if (!hovered && win.isExamineWindow) continue;
             ctx.strokeStyle = hovered ? "rgba(255, 255, 0, 1)" : "rgba(255, 255, 255, 1)";
             ctx.lineWidth = hovered ? 2 : 1;
             ctx.strokeRect(o.x + 0.5, o.y + 0.5, winTileSize() - 1, winTileSize() - 1);
         }
+        const link = win.linkedCells[0], first = link && win.cells.find(cell => cell.equipped === link.equipped);
+        if (first) canvas.itemTitle(link.item, null, first.x - 4, first.y - 6, 0);
         if (win.tooltip) this.drawContextMenu(win.tooltip);
     },
 
@@ -568,7 +574,7 @@ var WindowSystem = {
         } else {
             const damage = getEntityStat(entity, "damage");
             const armor = getEntityStat(entity, "armor");
-            const stub = i => ({ item: Object.assign({}, i, { x: entity.x, y: entity.y }) });
+            const stub = i => ({ item: Object.assign({}, i, { x: entity.x, y: entity.y }), equipped: isItemEquipped(entity, i) });
             const equipped = ['weapon', 'armor', 'accessory'].map(slot => entity.equipment?.[slot]).filter(Boolean);
             const carried = (entity.inventory || []).filter(i => i && !isItemEquipped(entity, i));
             traitKeys.push(...new Set(carried.flatMap(i => getItemDef(i)?.type === "equipment" && getItemDef(i).traits || [])
