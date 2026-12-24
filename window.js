@@ -303,10 +303,10 @@ var WindowSystem = {
         if (!menu) return;
 
         const g = !activeWindow && entities.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY);
-        const gnade = !activeWindow && allEnemies.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY); // show outline for gnades under the clicked entity
+        const gnade = !activeWindow && helper.grenadesAt(menu.tileX, menu.tileY)[0]; // show outline for gnades under the clicked entity
 		
         if (g && helper.hasTrait(g, 'explode')) canvas.grenadeOutline(g);
-        if (gnade && helper.hasTrait(gnade, 'explode')) canvas.grenadeOutline(gnade);
+        if (gnade) canvas.grenadeOutline(gnade);
 
         const height = menu.options.length * menu.itemHeight + menu.padding * 2;
 		

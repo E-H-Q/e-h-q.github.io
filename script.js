@@ -261,6 +261,8 @@ function renderScene() {
 		turns.checkEnemyLOS();
 	}
 	canvas.enemy();
+	const covered = allEnemies.filter(e => e.hp > 0 && !helper.isGrenadeEntity(e) && helper.grenadesAt(e.x, e.y).length);
+	if (covered.length) canvas.items(new Set(covered.map(e => e.x + ',' + e.y)));
 	canvas.drawOnionskin();
 	canvas.playAnims();
 }

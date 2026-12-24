@@ -671,6 +671,11 @@ var input = {
             return;
         }
 
+        if (event.keyCode === 80 && !event.repeat) { // P - peek
+            handleAbilityClick('peek');
+            return;
+        }
+
         if (event.keyCode === 71) { // G - grab
             if (!adjacentSelect) activateGrabMode();
             else exitAdjacentSelect();

@@ -515,7 +515,7 @@ var enemyPresets = {
 	firebreather: {
 		name: "firebreather", hp: 45, range: 2, attack_range: 4, throw_range: 6, hit_near: 90, hit_far: 20, turns: 2,
 		trait: "aggressive", traits: ['fireDef'],
-		items: [{itemType: 'shotgun', traits: ['fireDef', 'immolate'], displayName: "Flame Thrower"}, {itemType: 'scope'}]
+		items: [{itemType: 'shotgun', traits: ['immolate'], displayName: "Flame Thrower", effects: [{stat: "damage", value: 5},{stat: "attack_range", value: 2}]}]
 	}
 };
 
