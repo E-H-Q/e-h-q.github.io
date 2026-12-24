@@ -98,7 +98,7 @@ const EntitySystem = {
 		if (!isPlayerControlled(entity) && line(entity, target).map(t => wallAt(t.x, t.y)).some(w => w?.type === 'shield' && w.damaged && !isPlayerControlled(w.owner))) return false;
 		return calc.distance(entity.x, target.x, entity.y, target.y) <= getEntityAttackRange(entity) &&
 			(helper.hasTrait(entity, 'canBreach') || helper.hasTrait(entity, 'canDestroy') ?
-				hasBreachingLOS(entity.x, entity.y, target.x, target.y) : this.hasLOS(entity, target.x, target.y));
+				clipPathAtWall(line(entity, target), true).some(t => t.x === target.x && t.y === target.y) : this.hasLOS(entity, target.x, target.y));
 	},
 
 	attack: function(attacker, targetX, targetY) {

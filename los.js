@@ -43,18 +43,6 @@ function clipPathAtWall(path, canBreach = false) {
 	return path;
 }
 
-// LOS check for canBreach/canDestroy: clear path OR 1 adjacent regular wall tile + 1 tile beyond it.
-function hasBreachingLOS(startX, startY, endX, endY) {
-	const path = line({x: startX, y: startY}, {x: endX, y: endY});
-	let wallsHit = 0;
-	for (let i = 1; i < path.length; i++) {
-		if (!wallBlocksLOS(wallAt(path[i].x, path[i].y))) continue;
-		if (wallsHit === 0) { wallsHit++; i++; continue; }
-		return false;
-	}
-	return true;
-}
-
 function getEntitiesInTiles(tiles) {
 	const hit = [];
 	for (const tile of tiles) {
