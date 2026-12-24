@@ -136,13 +136,13 @@
 							<label>HP: <input type="number" id="spawn_hp" value="15" autocomplete="off" style="width: 50px;"></label><br>
 							<label>X: <input type="number" id="spawn_x" value="2" placeholder="auto" autocomplete="off" style="width: 50px;"></label>
 							<label>Y: <input type="number" id="spawn_y" value="2" placeholder="auto" autocomplete="off" style="width: 50px;"></label><br>
-							<label>Range: <input type="number" id="spawn_range" value="3" autocomplete="off" style="width: 50px;"></label><br>
+							<label>Movement: <input type="number" id="spawn_range" value="3" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Attack Range: <input type="number" id="spawn_attack_range" value="3" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Throw Range: <input type="number" id="spawn_throw_range" value="6" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Hit %: <br>
 							Near: <input type="number" id="spawn_hit_near" value="80" autocomplete="off" style="width: 50px;"></label>
 							<label>Far: <input type="number" id="spawn_hit_far" value="40" autocomplete="off" style="width: 50px;"></label><br>
-							<label>Turns: <input type="number" id="spawn_turns" value="2" autocomplete="off" style="width: 50px;"></label><br>
+							<label>AP: <input type="number" id="spawn_turns" value="2" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Behavior: 
 								<select id="spawn_trait" style="width: 100px;" autocomplete="off">
 									<option value="default" selected>Default</option>
@@ -164,13 +164,13 @@
 							<label>Max HP: <input type="number" id="player_maxHp" value="20" autocomplete="off" style="width: 50px;"></label><br>
 							<label>X: <input type="number" id="player_x" value="" placeholder="current" autocomplete="off" style="width: 50px;"></label>
 							<label>Y: <input type="number" id="player_y" value="" placeholder="current" autocomplete="off" style="width: 50px;"></label><br>
-							<label>Range: <input type="number" id="player_range" value="3" autocomplete="off" style="width: 50px;"></label><br>
+							<label>Movement: <input type="number" id="player_range" value="3" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Attack Range: <input type="number" id="player_attack_range" value="4" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Throw Range: <input type="number" id="player_throw_range" value="6" autocomplete="off" style="width: 50px;"></label><br>
 							<label>Hit %: <br>
 							Near: <input type="number" id="player_hit_near" value="80" autocomplete="off" style="width: 50px;"></label>
 							<label>Far: <input type="number" id="player_hit_far" value="40" autocomplete="off" style="width: 50px;"></label><br>
-							<label>Turns: <input type="number" id="player_turns" value="2" autocomplete="off" style="width: 50px;"></label><br>
+							<label>AP: <input type="number" id="player_turns" value="2" autocomplete="off" style="width: 50px;"></label><br>
 							<div style="display: flex; gap: 4px; margin-top: 5px;">
 								<button onclick="updatePlayer()">UPDATE SELECTED</button>
 								<button onclick="spawnExtraPlayer()">NEW PLAYER</button>
@@ -223,20 +223,22 @@
 			</div>
 				<p><i>Press &lt;TAB&gt; to swap between MOVE & ATTACK modes.<br>
 				Press &lt;Arrow Keys&gt; to move the cursor.<br>
-				Press &lt;C&gt; to center the cursor on the player.<br>
+				Press &lt;SHIFT+'&gt; to center the cursor on the player.<br>
 				Press &lt;Space Bar&gt; to hold and aim (camera follows cursor).<br>
 				Press &lt;Enter&gt; or &lt;L. Click&gt; to select that tile.<br>
 				Press &lt; / &gt; or &lt;R. Click&gt; on an entity/wall/item to open the actions menu.<br>
 				Press &lt;SHIFT+I&gt; to hide/show Inventory.<br><br>
-				Press &lt; ' &gt;, (Apostrophe) to select items or enemies within your movement or attack ranges respectively.<br>
-				Press &lt;R&gt; to reload your equipped weapon (uses 1 action point).<br>
+				Press &lt; ' &gt;, (Apostrophe) to select allies in MOVE mode or enemies in range in ATTACK mode.<br>
+				Press &lt;R&gt; to reload your equipped weapon (uses 1 AP).<br>
 				Press &lt;G&gt; to grab item(s) from an adjacent tile.<br>
 				Press &lt;D&gt; to open/close an adjacent door.<br>
 				Press &lt; , &gt;, (Comma) to pick up item(s) you are standing on.<br>
 				Press &lt; . &gt;, (Period) to pass your turn.<br>
 				Press &lt;Number Keys&gt; to use/equip the cooresponding hotbar item.<br>
 				&lt;L. Click&gt; items in inventory to use/equip them. Drag & drop to rearrange.<br>
-				&lt;R. Click&gt; items in inventory for a context menu.<br><br>
+				&lt;R. Click&gt; items in inventory for a context menu.<br>
+				Press &lt;I&gt; to select inventory items with the arrow keys.<br>
+				Hold &lt;A&gt; to show usable abilities, &lt;SHIFT+A&gt; to select them with the arrow keys.<br><br>
 				Press &lt;Z&gt; to toggle zoom in/out.<br>
 				Press &lt;SHIFT+E&gt; to toggle EDIT mode.<br>
 				Press &lt;ESC&gt; to exit EDIT mode or PEEK mode, and to cancel throwing an item.<br>

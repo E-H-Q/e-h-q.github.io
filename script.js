@@ -429,91 +429,30 @@ document.body.appendChild(div_for_coords);
 // and returns items to the map if no inventory space is available.
 function _doPickupItems(activeEnt, selectedWindowItems) {
 	const inv = getInventory(activeEnt);
-	selectedWindowItems.forEach(selection => {
-if (selection._grenadeEntity) {
-			const g = selection._grenadeEntity;
-			const isInert = !helper.hasTrait(g, 'active');
-			const idx = allEnemies.indexOf(g);
-			if (idx >= 0) allEnemies.splice(idx, 1);
-			if (isInert) {
-				let stacked = false;
-				for (let invItem of inv) {
-					if (invItem && invItem.itemType === 'grenade' && !invItem.isLive) { // Pick up live grenade without Active trait
-						invItem.quantity = (invItem.quantity || 1) + 1;
-						stacked = true;
-						break;
-					}
-				}
-				if (!stacked) {
-					const emptySlot = findFirstEmptySlot(activeEnt);
-					if (emptySlot < 0) { // inventory full
-						allEnemies.push(g);
-						return;
-					}
-					inv[emptySlot] = { itemType: 'grenade', id: nextItemId++, quantity: 1 };
-				}
-			} else {
-				const emptySlot = findFirstEmptySlot(activeEnt);
-				if (emptySlot < 0) { // inventory full
-					allEnemies.push(g);
-					return;
-				}
-				inv[emptySlot] = { itemType: 'grenade', id: nextItemId++, isLive: true, turnsRemaining: g.turnsRemaining, quantity: 1, traits: g.traits };
-				console.log(activeEnt.name + " picked up a live grenade!");
-			}
+	selectedWindowItems.forEach(({ itemType, items, count, item, _grenadeEntity: g }) => {
+		const consumable = itemTypes[itemType].type === "consumable";
+		const stack = consumable && !item.isLive && inv.find(i => i && i.itemType === itemType && !i.isLive);
+		const slot = findFirstEmptySlot(activeEnt);
+		if (!stack && slot < 0) {
+			console.log("Inventory full! Couldn't pick up " + getItemLabel(item));
 			return;
 		}
-		const itemDef = getItemDef(selection.items[0]) || itemTypes[selection.itemType];
-
-		// Remove the picked items from the map up front
-		selection.items.forEach(item => {
-			const itemIndex = mapItems.indexOf(item);
-			if (itemIndex >= 0) mapItems.splice(itemIndex, 1);
-		});
-
-		if (itemDef.type === "consumable") {
-			// Try stacking into an existing consumable slot first
-			let stacked = false;
-			for (let invItem of inv) {
-				if (invItem && invItem.itemType === selection.itemType && !invItem.isLive) {
-					invItem.quantity = (invItem.quantity || 1) + selection.count;
-					stacked = true;
-					break;
-				}
-			}
-			const emptySlot = stacked ? 0 : findFirstEmptySlot(activeEnt);
-			if (emptySlot < 0) {
-				console.log("Inventory full! Couldn't pick up " + itemDef.name);
-				selection.items.forEach(item => mapItems.push(item));
-			} else {
-				if (!stacked) inv[emptySlot] = Object.assign(selection.items[0], {quantity: selection.count});
-				console.log("Picked up " + selection.count + " " + itemDef.name + (selection.count > 1 ? "s" : ""));
-			}
-		} else {
-			let pickedCount = 0;
-			for (let i = 0; i < selection.items.length; i++) {
-				const emptySlot = findFirstEmptySlot(activeEnt);
-				if (emptySlot < 0) {
-					console.log("Inventory full! Picked up " + pickedCount + " of " + selection.count);
-					for (let j = i; j < selection.items.length; j++) mapItems.push(selection.items[j]);
-					break;
-				}
-				const mapItem = selection.items[i];
-				if (itemDef.slot === "weapon" && itemDef.maxAmmo !== undefined && mapItem.currentAmmo === undefined) {
-					mapItem.currentAmmo = itemDef.maxAmmo;
-				}
-				inv[emptySlot] = mapItem;
-				pickedCount++;
-			}
-			if (pickedCount > 0) console.log("Picked up " + pickedCount + " " + itemDef.name + (pickedCount > 1 ? "s" : ""));
+		if (stack) stack.quantity = (stack.quantity || 1) + count;
+		else if (g) inv[slot] = Object.assign({ itemType, id: nextItemId++, quantity: 1 }, item.isLive && { isLive: true, turnsRemaining: g.turnsRemaining, traits: g.traits });
+		else {
+			const { maxAmmo } = getItemDef(items[0]);
+			inv[slot] = Object.assign(items[0], consumable && { quantity: count }, maxAmmo && { currentAmmo: items[0].currentAmmo ?? maxAmmo });
 		}
+		if (g) allEnemies.splice(allEnemies.indexOf(g), 1);
+		items.forEach(i => mapItems.splice(mapItems.indexOf(i), 1));
+		console.log(activeEnt.name + " picked up " + getItemLabel(item));
 	});
 }
 
 function pickupEntries(x, y) {
 	const groups = new Map();
 	helper.itemsAt(x, y).forEach(i => {
-		const k = getItemDef(i).type === "consumable" ? i.itemType : i.id;
+		const k = getItemDef(i).type === "consumable" ? i.itemType : i.id ?? i;
 		groups.set(k, (groups.get(k) || []).concat(i));
 	});
 	return [...groups.values()].map(items => ({ itemType: items[0].itemType, items, count: items.length, item: Object.assign({}, items[0], {quantity: items.length}) }))
@@ -562,7 +501,7 @@ function showInventoryContextMenu(slotIdx, event) {
 	if (def.type === "equipment") useLabel = equipped ? "(u) Unequip" : "(u) Equip";
 
 	const options = [
-		{ text: getItemLabel(item).toUpperCase() },
+		{ text: getItemLabel(item) },
 		{
 			text: "(e) Examine",
 			key: "e",
@@ -570,18 +509,11 @@ function showInventoryContextMenu(slotIdx, event) {
 				WindowSystem.showExamineWindow(Object.assign({}, item, { x: activeEnt.x, y: activeEnt.y }));
 			}
 		},
-		{
+		...(edit.checked && def.type === "consumable" ? [] : [{
 			text: useLabel,
 			key: "u",
-			action: function() {
-				if (equipped) {
-					unequipItem(activeEnt, def.slot);
-					update();
-				} else {
-					useItem(activeEnt, slotIdx);
-				}
-			}
-		},
+			action: () => useItem(activeEnt, slotIdx)
+		}]),
 		{
 			text: "(d) Drop",
 			key: "d",
@@ -602,10 +534,7 @@ function showInventoryContextMenu(slotIdx, event) {
 			key: "t",
 			danger: true,
 			action: function() {
-				window.throwingGrenadeIndex = slotIdx;
-				window.lastUsedAction = action.value;
-				action.value = "attack";
-				console.log("Select where to throw to:");
+				startThrow(activeEnt, slotIdx);
 				update();
 			}
 		}
@@ -614,8 +543,6 @@ function showInventoryContextMenu(slotIdx, event) {
 	const menu = WindowSystem.createContextMenu({
 			x: 0,
 			y: 0,
-			tileX: window.cursorWorldPos.x,
-			tileY: window.cursorWorldPos.y,
 			options
 		});
 
@@ -634,7 +561,7 @@ function showAbilityContextMenu(key, anchorX, anchorY) {
 	const a = abilityTypes[key];
 	const reason = entities[currentEntityIndex] === entity ? a.canUse(entity) : "Not this entity's turn";
 
-	const options = [{ text: a.name.toUpperCase() }];
+	const options = [{ text: a.name }];
 	options.push({ text: a.description, noHover: true });
 	if (reason) options.push({ text: reason, danger: true, noHover: true });
 	options.push({
@@ -645,9 +572,6 @@ function showAbilityContextMenu(key, anchorX, anchorY) {
 	});
 
 	const menu = WindowSystem.createContextMenu({
-		x: 0, y: 0,
-		tileX: window.cursorWorldPos ? window.cursorWorldPos.x : 0,
-		tileY: window.cursorWorldPos ? window.cursorWorldPos.y : 0,
 		options
 	});
 

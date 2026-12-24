@@ -828,17 +828,7 @@ var canvas = {
 			ctx.fillText(title, x + w / 2, y);
 			return;
 		}
-		const def = getItemDef(item);
 		let name = getItemLabel(item);
-		if (item.isLive && def.effect === "grenade") {
-			name = "Grenade (LIVE: " + item.turnsRemaining + "/" + def.fuse + ")";
-		} else if (item.quantity > 1) {
-			name = "(" + item.quantity + ") " + name;
-		}
-		if (def.slot === "weapon" && def.maxAmmo !== undefined && def.maxAmmo !== Infinity) {
-			const ammo = item.currentAmmo !== undefined ? item.currentAmmo : def.maxAmmo;
-			name += " [" + ammo + "/" + def.maxAmmo + "]";
-		}
 		if (entity && isItemEquipped(entity, item)) name += " (equipped)";
 		ctx.fillStyle = "#FFFFFF";
 		ctx.font = "13px monospace";

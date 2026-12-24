@@ -342,7 +342,7 @@ function setEditMode(on) {
 	update();
 }
 
-function editClipboardOptions(x, y) {
+function editClipboardOptions(x, y, pick) {
 	const live = allEntities(), key = x + ',' + y;
 	const clone = (v, own, seen = new Map()) => {
 		if (!v || typeof v !== 'object' || (v !== own && live.includes(v))) return v;
@@ -357,11 +357,11 @@ function editClipboardOptions(x, y) {
 		text: "(c) Copy" + (editClipboard ? "*" : ""),
 		key: "c",
 		action: function() {
-			const ent = helper.entityAt(x, y);
-			editClipboard = clone({entity: ent, isPlayer: allPlayers.includes(ent), wall: wallAt(x, y), items: helper.itemsAt(x, y), blood: bloodTiles.get(key)}, ent);
+			const ent = pick ? pick._grenadeEntity : helper.entityAt(x, y);
+			editClipboard = clone(pick ? {entity: ent, items: pick.items} : {entity: ent, isPlayer: allPlayers.includes(ent), wall: wallAt(x, y), items: helper.itemsAt(x, y), blood: bloodTiles.get(key)}, ent);
 		}
 	}];
-	if (editClipboard) options.push({
+	if (editClipboard && !pick) options.push({
 		text: "(v) Paste",
 		key: "v",
 		danger: true,
@@ -381,6 +381,32 @@ function editClipboardOptions(x, y) {
 		}
 	});
 	return options;
+}
+
+// Permanent toggle + Remove for one or more tiles
+function editTileOptions(tiles) {
+	const permanent = !tiles.every(t => wallAt(t.x, t.y).permanent);
+	const done = message => {
+		console.log(message + " " + tiles.length + " tile(s).");
+		selectedEditTiles = [];
+		update();
+	};
+	return [{
+		text: permanent ? "(p) Make Permanent" : "(p) Undo Permanent",
+		key: "p",
+		action: function() {
+			tiles.forEach(t => { wallAt(t.x, t.y).permanent = permanent; });
+			done(permanent ? "Made permanent:" : "Undid permanent:");
+		}
+	}, {
+		text: "(r) Remove",
+		key: "r",
+		danger: true,
+		action: function() {
+			tiles.forEach(t => removeWall(t.x, t.y));
+			done("Removed");
+		}
+	}];
 }
 
 // Toggle a tile in/out of the edit selection
@@ -433,7 +459,8 @@ function handleAbilityClick(key) {
 		return;
 	}
 	if (adjacentSelect || window.throwingGrenadeIndex !== undefined) return;
-	if (abilityTypes[key].canUse(entity)) return;
+	const reason = abilityTypes[key].canUse(entity);
+	if (reason) return console.log(abilityTypes[key].name + ": " + reason);
 	useSpecialMode(entity, key);
 }
 
@@ -598,7 +625,7 @@ var input = {
             if (window.throwingGrenadeIndex !== undefined) {
                 window.throwingGrenadeIndex = undefined;
                 action.value = window.lastUsedAction || "move";
-                console.log("Grenade throw cancelled");
+                console.log("Throw cancelled");
                 update();
             } else if (adjacentSelect) {
                 exitAdjacentSelect();
@@ -1075,12 +1102,12 @@ var input = {
         const rect = c.getBoundingClientRect();
         const canvasX = event.clientX - rect.left;
         const canvasY = event.clientY - rect.top;
-        const menuX = Math.ceil(canvasX / tileSize) * tileSize - tileSize + 8;
-        const menuY = Math.ceil(canvasY / tileSize) * tileSize - tileSize / 2;
         const cell = WindowSystem.cellAt(canvasX, canvasY);
+        const menuX = cell ? cell.x + 8 : Math.ceil(canvasX / tileSize) * tileSize - tileSize + 8;
+        const menuY = cell ? cell.y + winTileSize() / 2 : Math.ceil(canvasY / tileSize) * tileSize - tileSize / 2;
         if (cell && !activeWindow.isPickup) {
             WindowSystem.openContextMenu(WindowSystem.createContextMenu({ x: menuX, y: menuY, options: [
-                { text: getItemLabel(cell.item).toUpperCase() },
+                { text: getItemLabel(cell.item) },
                 { text: "(e) Examine", key: "e", action: () => WindowSystem.showExamineWindow(cell.item) }
             ]}));
             return;
@@ -1136,87 +1163,30 @@ var input = {
             }
         };
 
-        // Edit mode: if there are selected tiles OR right-clicking a wall, show the selection context menu
-        if (edit.checked && !pick) {
-            const clickedWallForMenu = wallAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
-            const clickedEntityForMenu = helper.entityAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
-            // If an entity is clicked and there's no active multi-tile selection, fall through to normal entity options
-            const hasMulitSelection = selectedEditTiles.length > 0;
-            let menuTiles = hasMulitSelection ? selectedEditTiles : (!clickedEntityForMenu && clickedWallForMenu ? [{x: window.cursorWorldPos.x, y: window.cursorWorldPos.y}] : null);
-
-            if (menuTiles && menuTiles.length > 0) {
-                // Filter to only tiles that actually have walls (selection may include stale coords)
-                menuTiles = menuTiles.filter(t => wallAt(t.x, t.y));
-                if (menuTiles.length === 0) {
-                    selectedEditTiles = [];
-                    update();
-                    return;
-                }
-
-                const options = [];
-                const count = menuTiles.length;
-                options.push({ text: count + " TILE" + (count > 1 ? "S" : "") + " SELECTED" });
-
-                // Examine: only show if all tiles share the same wall type
-                const representativeWall = wallAt(menuTiles[0].x, menuTiles[0].y);
-                const firstType = representativeWall?.type;
-                const allSameType = menuTiles.every(t => wallAt(t.x, t.y)?.type === firstType);
-                if (allSameType && firstType) {
-                    options.push({
-                        text: "(e) Examine",
-                        key: "e",
-                        action: function() {
-                            WindowSystem.showExamineWindow(representativeWall);
-                        }
-                    });
-                }
-                if (!hasMulitSelection) options.push(...editClipboardOptions(window.cursorWorldPos.x, window.cursorWorldPos.y));
-
-                options.push({
-                    text: "(p) Make Permanent",
-                    key: "p",
-                    action: function() {
-                        menuTiles.forEach(t => {
-                            const wall = wallAt(t.x, t.y);
-                            if (wall) wall.permanent = true;
-                        });
-                        console.log("Made " + menuTiles.length + " tile(s) permanent.");
-                        selectedEditTiles = [];
-                        update();
-                    }
-                });
-
-                options.push({
-                    text: "(r) Remove",
-                    key: "r",
-                    danger: true,
-                    action: function() {
-                        menuTiles.forEach(t => {
-                            removeWall(t.x, t.y);
-                        });
-                        console.log("Removed " + menuTiles.length + " tile(s).");
-                        selectedEditTiles = [];
-                        update();
-                    }
-                });
-                if (!hasMulitSelection) options.push(moveOption);
-
-                const menuX = Math.ceil((event.clientX - rect.left) / tileSize) * tileSize - tileSize + 8;
-                const menuY = Math.ceil((event.clientY - rect.top) / tileSize) * tileSize - tileSize / 2;
-                const menu = WindowSystem.createContextMenu({
-                    x: menuX, y: menuY,
-                    tileX: window.cursorWorldPos.x,
-                    tileY: window.cursorWorldPos.y,
-                    options
-                });
-                WindowSystem.openContextMenu(menu);
+        // Edit mode: a tile selection gets its own menu
+        if (edit.checked && !pick && selectedEditTiles.length > 0) {
+            const tiles = selectedEditTiles.filter(t => wallAt(t.x, t.y)); // selection may include stale coords
+            if (tiles.length === 0) {
+                selectedEditTiles = [];
+                update();
                 return;
             }
+            const wall = wallAt(tiles[0].x, tiles[0].y);
+            const options = [{ text: tiles.length + " tile" + (tiles.length > 1 ? "s" : "") + " selected" }];
+            if (tiles.every(t => wallAt(t.x, t.y).type === wall.type)) options.push({
+                text: "(e) Examine",
+                key: "e",
+                action: () => WindowSystem.showExamineWindow(wall)
+            });
+            options.push(...editTileOptions(tiles));
+            WindowSystem.openContextMenu(WindowSystem.createContextMenu({ x: menuX, y: menuY, options }));
+            return;
         }
 
-        const clickedEntity = pick ? pick._grenadeEntity : helper.entityAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
-        const itemsHere = pick ? pick.items : helper.itemsAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
-        const clickedItem = itemsHere[0];
+        const entries = pick ? [pick] : pickupEntries(moveTo.x, moveTo.y);
+        const topEntity = pick ? pick._grenadeEntity : helper.entityAt(moveTo.x, moveTo.y);
+        const clickedEntity = helper.isGrenadeEntity(topEntity) && entries.length > 1 ? null : topEntity; // stacked grenades act as items
+        const clickedItem = entries[0];
         const clickedWall = pick ? null : wallAt(window.cursorWorldPos.x, window.cursorWorldPos.y);
 
         if (!edit.checked && !clickedEntity && !clickedItem && !clickedWall) return;
@@ -1233,15 +1203,11 @@ var input = {
         const clickedObject = clickedEntity || clickedWall || clickedItem;
         let displayName = "Floor";
 
-        if (clickedEntity) displayName = clickedEntity.name || "Entity";
-        else if (clickedItem) {
-            const distinctTypes = new Set(itemsHere.map(m => m.itemType));
-            displayName = distinctTypes.size === 1 ? getItemLabel(clickedItem) : "Items";
-        }
+        if (clickedEntity && !helper.isGrenadeEntity(clickedEntity)) displayName = clickedEntity.name || "Entity";
+        else if (clickedItem) displayName = entries.length === 1 ? getItemLabel(clickedItem.item) : "Items";
         else if (clickedWall) displayName = clickedWall.graveName || clickedWall.type || "Wall";
 
-        const n = helper.isGrenadeEntity(clickedEntity) ? helper.grenadesAt(clickedEntity.x, clickedEntity.y).length : 0;
-        options.push({ text: displayName.toUpperCase() + (n > 1 ? " (x" + n + ")" : "") });
+        options.push({ text: displayName });
         if (clickedObject == activeEnt) options[0].text += " (current)";
         
         if (clickedObject) options.push({
@@ -1249,11 +1215,8 @@ var input = {
             key: "e",
             action: function() {
                 if (clickedEntity) WindowSystem.showExamineWindow(clickedEntity);
-                else if (clickedItem) {
-                    const entries = pick ? [pick] : pickupEntries(clickedItem.x, clickedItem.y);
-                    if (entries.length > 1) showItemPickupWindow(clickedItem.x, clickedItem.y, true);
-                    else WindowSystem.showExamineWindow(entries[0].item);
-                }
+                else if (entries.length > 1) showItemPickupWindow(moveTo.x, moveTo.y, true);
+                else if (clickedItem) WindowSystem.showExamineWindow(clickedItem.item);
                 else WindowSystem.showExamineWindow(clickedWall);
             }
         });
@@ -1272,26 +1235,24 @@ var input = {
         }
 
         if (edit.checked) { // EDIT MODE ONLY OPTIONS
+            const onlyPlayer = isPlayerControlled(clickedEntity) && allPlayers.length <= 1;
             if (clickedEntity || clickedItem) { // TRAITS + REMOVE option (entities & items)
 				options.push({
                     text: "(t) Traits",
                     key: "t",
                     action: function() {
-                        WindowSystem.openTraitsWindow(clickedEntity || clickedItem);
+                        WindowSystem.openTraitsWindow(clickedEntity || clickedItem._grenadeEntity || clickedItem.items[0]);
                     }
                 });
-                options.push(...editClipboardOptions(window.cursorWorldPos.x, window.cursorWorldPos.y));
+                options.push(...editClipboardOptions(window.cursorWorldPos.x, window.cursorWorldPos.y, pick));
                 options.push({
                     text: "(r) Remove",
                     key: "r",
                     danger: true,
                     action: function() {
+                        if (onlyPlayer) return console.log("Cannot remove the only player!");
                         if (clickedEntity) {
                             if (isPlayerControlled(clickedEntity)) {
-                                if (allPlayers.length <= 1) {
-                                    console.log("Cannot remove the only player!");
-                                    return;
-                                }
                                 const idx = allPlayers.indexOf(clickedEntity);
                                 if (idx >= 0) allPlayers.splice(idx, 1);
                                 player = allPlayers[0];
@@ -1302,10 +1263,13 @@ var input = {
                             }
                             console.log("Removed " + clickedEntity.name + ".");
                         } else if (clickedItem) {
-                            itemsHere.forEach(i => mapItems.splice(mapItems.indexOf(i), 1));
-                            console.log("Removed " + itemsHere.length + " item(s).");
+                            entries.forEach(e => {
+                                e.items.forEach(i => mapItems.splice(mapItems.indexOf(i), 1));
+                                if (e._grenadeEntity) allEnemies.splice(allEnemies.indexOf(e._grenadeEntity), 1);
+                            });
+                            console.log("Removed " + entries.reduce((sum, e) => sum + e.count, 0) + " item(s).");
                         }
-                        update();
+                        WindowSystem.refresh();
                     }
                 });
 
@@ -1315,26 +1279,28 @@ var input = {
 						key: "k",
 						danger: true,
 						action: function() {
+							if (onlyPlayer) return console.log("Cannot remove the only player!");
 							clickedEntity.hp = 0;
 							EntitySystem.death(clickedEntity);
-							update();
+							WindowSystem.refresh();
 						}
 					});
 				}
             } else options.push(...editClipboardOptions(window.cursorWorldPos.x, window.cursorWorldPos.y));
+            if (clickedWall && !clickedEntity) options.push(...editTileOptions([moveTo]).slice(0, clickedItem ? 1 : 2));
             options.push(moveOption);
         } else { // REGULAR OPTIONS
             // Grab option
-            if (clickedItem && !clickedEntity && (!pick || activeWindow.examineOnly)) {
+            if (pick || helper.hasGrabbableAt(moveTo.x, moveTo.y)) {
                 const isActiveTurn = currentEntityIndex >= 0 && isPlayerControlled(entities[currentEntityIndex]);
                 const dist = calc.distance(activeEnt.x, window.cursorWorldPos.x, activeEnt.y, window.cursorWorldPos.y);
-                if (isActiveTurn && dist <= 1 && dist > 0) {
+                if (isActiveTurn && dist <= 1) {
                     options.push({
                         text: "(g) Grab",
                         key: "g",
                         action: function() {
                             if (pick) return WindowSystem.grab(pick);
-                            grabItemsFromTile(window.cursorWorldPos.x, window.cursorWorldPos.y);
+                            grabItemsFromTile(moveTo.x, moveTo.y);
                             update();
                         }
                     });
@@ -1346,7 +1312,7 @@ var input = {
                 const isActiveTurn = entities[currentEntityIndex] === activeEnt && isPlayerControlled(activeEnt);
                 if (clickedEntity.following === activeEnt) {
                     options.push({
-                        text: "(f) remove Follower",
+                        text: "(f) Remove Follower",
                         key: "f",
                         action: function() {
                             console.log(clickedEntity.name + " stopped following " + activeEnt.name + ".");

@@ -66,16 +66,11 @@ var WindowSystem = {
     },
 
     itemLines: function(header, items) {
-        return [header].concat(items.map(item => {
-            const itemDef = getItemDef(item);
-            let itemText = "  - " + getItemLabel(item);
-            if (item.quantity > 1) itemText += " (x" + item.quantity + ")";
-            if (itemDef.maxAmmo !== undefined && itemDef.maxAmmo !== Infinity) {
-                itemText += " [" + (item.currentAmmo !== undefined ? item.currentAmmo : itemDef.maxAmmo) + "/" + itemDef.maxAmmo + "]";
-            }
-            return itemText;
-        }));
+        return [header].concat(items.map(item => "  - " + getItemLabel(item)));
     },
+
+    // Uppercases a title, except anything in parentheses.
+    heading: text => text.replace(/^[^(]+/, s => s.toUpperCase()),
 
     // Adds cells ({x, y, item, ...}) in a grid; returns rows used.
     layoutCells: function(win, cells, x, y, cols) {
@@ -111,14 +106,20 @@ var WindowSystem = {
         }
         if (win.isTraitsWindow) this.toggleTrait(win, this.traitSlotAt(win, mouseX, mouseY));
         const cell = this.cellAt(mouseX, mouseY);
-        if (win.isPickup && !win.examineOnly && cell) this.grab(cell);
+        if (cell && win.isPickup && !win.examineOnly) this.grab(cell);
+        else if (cell) this.showExamineWindow(cell._grenadeEntity || cell.item);
         return true;
     },
 
     grab: function(cell) {
         _doPickupItems(getActivePlayerEntity(), [cell]);
-        if (pickupEntries(activeWindow.tileX, activeWindow.tileY).length) update();
-        else this.close();
+        this.refresh();
+    },
+
+    // Closes an item list once its tile is empty.
+    refresh: function() {
+        if (activeWindow?.isPickup && !pickupEntries(activeWindow.tileX, activeWindow.tileY).length) this.close();
+        else update();
     },
 
     handleMouseMove: function(mouseX, mouseY) {
@@ -205,7 +206,7 @@ var WindowSystem = {
             const o = this.traitSlotOrigin(win, slot);
             win.tooltip = this.clampContextMenu(this.anchorContextMenu(this.createContextMenu({
                 options: [
-                    { text: entityTraits[key].name.toUpperCase() },
+                    { text: entityTraits[key].name },
                     { text: entityTraits[key].description, noHover: true }
                 ]
             }), o.x, o.y, winTileSize()));
@@ -223,7 +224,7 @@ var WindowSystem = {
         if (entity.traits.includes(key)) entity.traits = entity.traits.filter(t => t !== key);
         else if (!helper.hasTrait(entity, key)) entity.traits.push(key);
         else return;
-        console.log(entity.name + " traits updated: " + (entity.traits.join(", ") || "none"));
+        console.log((entity.name || getItemLabel(entity)) + " traits updated: " + (entity.traits.join(", ") || "none"));
         update();
     },
 
@@ -234,13 +235,13 @@ var WindowSystem = {
             const key = this.traitKeyAt(win, slot);
             const has = (win.traitGrid.keys && win.entity.itemType) || !!helper.hasTrait(win.entity, key);
             if (key) drawTraitSprite(key, o.x, o.y, has, winTileSize());
-            if (key && (traitFromItemOnly(win.entity, key) || (win.traitGrid.keys && !has))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
+            const src = win.cells.filter(cell => getItemDef(cell.item)?.type === "equipment" && getItemDef(cell.item).traits?.includes(key));
+            const hovered = slot === win.hoveredIndex || src.includes(win.cells[win.hoverCell]);
+            if (key && (src.length || traitFromItemOnly(win.entity, key)) && (hovered || !win.entity.traits?.includes(key))) drawTraitSprite('itemMarker', o.x, o.y, true, winTileSize());
 			
             if (key && edit.checked && win.entity.itemType && ENTITY_ONLY_TRAITS.includes(key)) drawCross(o.x, o.y, winTileSize(), true); // Draws red X. Not for traits in examine windows
 			
-            const src = win.cells.filter(cell => getItemDef(cell.item)?.traits?.includes(key) && (cell.equipped ? traitFromItemOnly(win.entity, key) : !has));
             if (slot === win.hoveredIndex) win.linkedCells = src;
-            const hovered = slot === win.hoveredIndex || src.includes(win.cells[win.hoverCell]);
             if (!hovered && win.isExamineWindow) continue;
             ctx.strokeStyle = hovered ? "rgba(255, 255, 0, 1)" : "rgba(255, 255, 255, 1)";
             ctx.lineWidth = hovered ? 2 : 1;
@@ -286,8 +287,9 @@ var WindowSystem = {
 
     openContextMenu: function(menu) {
         this.clampContextMenu(menu);
-        menu.cellX = Math.floor((mouse_pos.canvasX || 0) / tileSize);
-        menu.cellY = Math.floor((mouse_pos.canvasY || 0) / tileSize);
+        const mx = mouse_pos.canvasX || 0, my = mouse_pos.canvasY || 0, cell = this.cellAt(mx, my);
+        menu.anchor = cell ? { x: cell.x, y: cell.y, size: winTileSize() } :
+            { x: Math.floor(mx / tileSize) * tileSize, y: Math.floor(my / tileSize) * tileSize, size: tileSize };
         activeContextMenu = menu;
         update();
     },
@@ -300,8 +302,8 @@ var WindowSystem = {
     drawContextMenu: function(menu = activeContextMenu) {
         if (!menu) return;
 
-        const g = entities.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY);
-        const gnade = allEnemies.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY); // show outline for gnades under the clicked entity
+        const g = !activeWindow && entities.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY);
+        const gnade = !activeWindow && allEnemies.find(e => e.hp > 0 && e.x === menu.tileX && e.y === menu.tileY); // show outline for gnades under the clicked entity
 		
         if (g && helper.hasTrait(g, 'explode')) canvas.grenadeOutline(g);
         if (gnade && helper.hasTrait(gnade, 'explode')) canvas.grenadeOutline(gnade);
@@ -314,7 +316,7 @@ var WindowSystem = {
 			ctx.fillStyle = "rgba(255, 255, 255, 1)";
 			ctx.font = 'bold 16px serif';
 			ctx.textAlign = 'left';
-			ctx.fillText(g.hp + "/" + g.maxHp + " HP", menu.x + (menu.width / 2), menu.y - 5);
+			ctx.fillText("HP: " + g.hp + "/" + g.maxHp, menu.x + (menu.width / 2), menu.y - 5);
 		}
 
         ctx.fillStyle = menu === activeContextMenu ? "rgba(0, 0, 0, 0.75)" : "#000000";
@@ -334,7 +336,7 @@ var WindowSystem = {
             if (isFirst) {
                 ctx.fillStyle = "#ffdf00";
                 ctx.textAlign = "center";
-                ctx.fillText(option.text, menu.x + menu.padding + menu.width / 2, itemY + 17);
+                ctx.fillText(this.heading(option.text), menu.x + menu.padding + menu.width / 2, itemY + 17);
                 isFirst = false;
                 ctx.textAlign = "left";
             } else {
@@ -356,8 +358,8 @@ var WindowSystem = {
 
         const inMenu = mouseX >= menu.x && mouseX <= menu.x + menu.width &&
                        mouseY >= menu.y && mouseY <= menu.y + height;
-        const inTile = Math.floor(mouseX / tileSize) === menu.cellX &&
-                       Math.floor(mouseY / tileSize) === menu.cellY;
+        const a = menu.anchor;
+        const inTile = mouseX >= a.x && mouseX < a.x + a.size && mouseY >= a.y && mouseY < a.y + a.size;
 
         if (!inMenu && !inTile) { this.closeContextMenu(); return true; }
 
@@ -404,10 +406,22 @@ var WindowSystem = {
 
         const menu = activeContextMenu;
         const pressedKey = event.key ? event.key.toLowerCase() : null;
+        if (event.type !== 'keydown') return true;
+
+        const dir = {38: -1, 40: 1}[event.keyCode];
+        const usable = menu.options.filter(o => o.action && !o.disabled);
+        if (dir && usable.length) {
+            event.preventDefault();
+            const i = usable.indexOf(menu.options[menu.hoveredIndex]);
+            menu.hoveredIndex = menu.options.indexOf(usable[i < 0 && dir < 0 ? usable.length - 1 : (i + dir + usable.length) % usable.length]);
+            update();
+            return true;
+        }
+        const picked = event.keyCode === 13 && usable.find(o => o === menu.options[menu.hoveredIndex]);
 
         if (pressedKey) {
             for (let option of menu.options) {
-                if (option.key && !option.disabled && option.key.toLowerCase() === pressedKey) {
+                if (option === picked || (option.key && !option.disabled && option.key.toLowerCase() === pressedKey)) {
                     event.preventDefault();
                     this.closeContextMenu();
                     if (option.action) option.action();
@@ -470,20 +484,18 @@ var WindowSystem = {
                 canvas.drawStatusSprites(entity, spriteX, spriteY, spriteSize);
             }
             title = entity.name;
-            const n = helper.isGrenadeEntity(entity) ? helper.grenadesAt(entity.x, entity.y).length : 0;
-            if (n > 1) title += " (x" + n + ")";
         } else if (entity.type) {
             drawWall(entity, spriteX, spriteY, spriteSize);
             title = entity.graveName || entity.type;
         } else {
-            this._drawItemSprite(entity.itemType, spriteX, spriteY, spriteSize);
-            title = getItemLabel(entity) + (entity.quantity > 1 ? " (x" + entity.quantity + ")" : "");
+            this._drawItemSprite(entity.isLive ? 'grenadeLive' : entity.itemType, spriteX, spriteY, spriteSize);
+            title = getItemLabel(entity);
         }
 
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 16px monospace";
         ctx.textAlign = "center";
-        ctx.fillText(title, spriteX + spriteSize / 2, spriteY + spriteSize + 20);
+        ctx.fillText(this.heading(title), spriteX + spriteSize / 2, spriteY + spriteSize + 20);
         ctx.font = "14px monospace";
         ctx.fillText("(X: " + entity.x + ", Y: " + entity.y + ")", spriteX + spriteSize / 2, spriteY + spriteSize + 35);
 
@@ -513,6 +525,8 @@ var WindowSystem = {
     showExamineWindow: function(entity) {
         const stats = [];
         const push = (...lines) => lines.forEach(text => stats.push(typeof text === "string" ? { text } : text));
+        const breaks = "Destroyed by explosions, Breach or Destroy.";
+        const grenadeStats = (dmg, radius, turns, live) => ({ danger: live, text: "Damage: " + dmg + ", Radius: " + radius + (live ? ", Detonates in: " : ", Fuse: ") + turns + " turns" });
         let traitKeys = Object.keys(TRAIT_SPRITE_MAP).filter(k => helper.hasTrait(entity, k));
 
         if (entity.type && !entity.name) {
@@ -520,7 +534,7 @@ var WindowSystem = {
             switch (entity.type) {
                 case "wall":
                     push("A solid wall, blocks sight & attacks.", "");
-                    if (!entity.permanent) push("It can be destroyed by explosions.");
+                    if (!entity.permanent) push(breaks);
                     break;
                 case "glass":
                     push("Clear glass, can be seen & attacked through.", "");
@@ -539,40 +553,39 @@ var WindowSystem = {
                     if (!entity.permanent) push("", "1 in 15 chance tile despawns at end of turn.", '1 in 3 chance to remove "Fire" status effect.');
                     break;
                 case "door":
-                    push("A wooden door. It is " + (entity.open ? "open." : "closed."), "", "Blocks sight when closed.");
+                    push("A wooden door. It is " + (entity.open ? "open." : "closed."), "", "Blocks sight & attacks when closed.");
                     if (!entity.permanent) push("Becomes damaged, then breaks.");
                     break;
                 case "grave":
                     push("The gravestone of a fallen player...", "");
-                    if (!entity.permanent) push("It can be destroyed by explosions.");
+                    if (!entity.permanent) push(breaks);
                     break;
                 case "shield":
-                    push("An entity's shield. blocks sight & attacks.", "", "It can be destroyed by explosions.");
+                    push("An entity's shield, blocks sight & attacks.", "", breaks);
                     break;
             }
+            if (entity.damaged) push({ danger: true, text: "It is damaged." });
             if (entity.permanent) push({ danger: true, text: "It is permanent and cannot be destroyed." });
             if (entity.locked) push({ danger: true, text: "It is locked." });
         } else if (entity.itemType) {
             const def = getItemDef(entity);
             const fx = (hit, fmt) => (def.effects || []).filter(e => e.stat.startsWith('hit_') === hit)
                 .map(e => (e.value <= 0 ? '' : '+') + e.value + fmt(e)).join(', ');
-            const use = { grenade: "Damage: " + def.damage + ", Radius: " + def.damageRadius + ", Fuse: " + def.fuse + " turns",
-                key: "Use to unlock or lock a door, once per key." }[def.effect] || def.effect + ": " + def.value;
+            const use = { grenade: grenadeStats(def.damage, def.damageRadius, def.isLive ? def.turnsRemaining : def.fuse, def.isLive),
+                heal: "Heals: " + def.value + " HP", speed: "Movement: +" + def.value,
+                key: "Use to unlock or lock a door, once per key." }[def.effect];
             push(...[
                 def.type === "equipment" && fx(false, e => ' ' + e.stat.replace('_', ' ')),
                 def.type === "equipment" && fx(true, e => '% Hit(' + e.stat.replace('hit_', '') + ')'),
                 def.type === "consumable" && use,
-                def.maxAmmo === Infinity ? "Infinite ammo, does not reload." : def.maxAmmo !== undefined && "Ammo: " + (entity.currentAmmo ?? def.maxAmmo) + "/" + def.maxAmmo,
+                def.maxAmmo === Infinity && "Infinite ammo, does not reload.",
                 def.areaRadius && "Radius: " + def.areaRadius,
-                def.burst && "Burst Fire: " + def.burst,
-                def.slot === "weapon" && "Attack type: " + def.aimStyle
+                def.burst > 1 && "Burst Fire: " + def.burst,
+                def.slot === "weapon" && "Attack type: " + (def.aimStyle === "default" ? "standard" : def.aimStyle)
             ].filter(Boolean));
             traitKeys = def.traits?.length ? Object.keys(TRAIT_SPRITE_MAP).filter(k => def.traits.includes(k)) : null;
-            if (traitKeys) push("", "TRAITS: ");
         } else if (helper.hasTrait(entity, "explode") && entity.turnsRemaining) {
-			push({danger: true, text: "Explosion damage: " + entity._damage});
-			push("Explosion radius: " + entity._radius);
-            push(helper.hasTrait(entity, 'active') ? "Detonation Countdown: " + entity.turnsRemaining : "Countdown inactive.", "", "TRAITS: ");
+            push(grenadeStats(entity._damage, entity._radius, entity.turnsRemaining, helper.hasTrait(entity, 'active')));
         } else {
             const damage = getEntityStat(entity, "damage");
             const armor = getEntityStat(entity, "armor");
@@ -583,19 +596,19 @@ var WindowSystem = {
                 .filter(k => TRAIT_SPRITE_MAP[k] && !traitKeys.includes(k))));
             push("HP: " + entity.hp + (entity.maxHp ? "/" + entity.maxHp : ""),
                 "Movement: " + entity.range,
-                "Attack Range: " + entity.attack_range,
+                "Attack Range: " + (getItemDef(entity.equipment?.weapon)?.aimStyle === "melee" ? 1 : entity.attack_range),
                 "Throw Range: " + entity.throw_range,
                 "Hit Chance: " + getEntityStat(entity, 'hit_near') + "-" + getEntityStat(entity, 'hit_far') + "%");
             if (damage) push("Damage: +" + damage);
             if (armor) push("Armor: " + armor);
             if (equipped.length) push("", { text: "EQUIPMENT:", grid: equipped.map(stub) });
             if (carried.length) push("", { text: "INVENTORY:", grid: carried.map(stub) });
-            push("", "TRAITS: ");
         }
+        if (traitKeys?.length) push("", "TRAITS:");
 
         const win = { isExamineWindow: true, entity, items: stats, padding: 10, hoveredIndex: -1, width: 450 };
         win.x = (c.width - win.width) / 2;
-        if (traitKeys) win.traitGrid = { x: 0, y: 0, cols: traitKeys.length, rows: 1, keys: traitKeys };
+        if (traitKeys?.length) win.traitGrid = { x: 0, y: 0, cols: traitKeys.length, rows: 1, keys: traitKeys };
         this.open(win);
     }
 };

@@ -83,12 +83,14 @@ function getItemDef(item) {
 	return Object.assign({}, def, item);
 }
 
-// Display label: damage bonus prefix + name.
+// Display label: damage bonus prefix, name, quantity or fuse, ammo.
 function getItemLabel(item) {
 	const def = getItemDef(item);
 	if (!def) return "";
 	const dmg = def.effects?.find(e => e.stat === "damage")?.value || 0;
-	return (dmg ? "+" + dmg + " " : "") + def.displayName;
+	return (dmg ? "+" + dmg + " " : "") + def.displayName +
+		(def.isLive ? " (LIVE: " + def.turnsRemaining + "/" + def.fuse + ")" : def.quantity > 1 ? " (x" + def.quantity + ")" : "") +
+		(def.maxAmmo < Infinity ? " [" + (def.currentAmmo ?? def.maxAmmo) + "/" + def.maxAmmo + "]" : "");
 }
 
 // Innate stat + live equipped item effects.
@@ -279,7 +281,7 @@ function reloadWeapon(entity) {
 	if (weapon.currentAmmo === undefined) weapon.currentAmmo = weaponDef.maxAmmo;
 	if (weapon.currentAmmo >= weaponDef.maxAmmo) { console.log(entity.name + "'s weapon is already fully loaded!"); return false; }
 	weapon.currentAmmo = weaponDef.maxAmmo;
-	console.log(entity.name + " reloaded their " + weaponDef.name + "!");
+	console.log(entity.name + " reloaded their " + getItemLabel(weapon) + "!");
 	return true;
 }
 
@@ -385,6 +387,13 @@ function calculateGrenadeTargeting(entity, endX, endY, itemDef) {
 
 // === ITEM ACTIONS =======================================================
 
+function startThrow(entity, slotIdx) {
+	window.throwingGrenadeIndex = slotIdx;
+	window.lastUsedAction = action.value;
+	action.value = "attack";
+	console.log("Throw " + getItemLabel(getInventory(entity)[slotIdx]) + ": select a target (range: " + entity.throw_range + ")");
+}
+
 function throwItem(entity, inventoryIndex, targetX, targetY) {
 	const inv = getInventory(entity);
 	if (inventoryIndex < 0 || inventoryIndex >= inv.length) return false;
@@ -413,14 +422,10 @@ function throwItem(entity, inventoryIndex, targetX, targetY) {
 	if (isItemEquipped(entity, item)) unequipItem(entity, itemDef.slot);
 
 	//console.log(entity.name + " threw a grenade to (" + landingSpot.x + ", " + landingSpot.y + ")!");
-	if (item.quantity && item.quantity > 1) {
-		console.log(entity.name + " threw " + item.quantity + " " + itemDef.name + "s!");
-	} else {
-		console.log(entity.name + " threw a " + itemDef.name + "!");
-	}
+	console.log(entity.name + " threw " + getItemLabel(item) + "!");
 
 	if (wallAt(landingSpot.x, landingSpot.y)?.type === 'pit') {
-		console.log(itemDef.name + " fell into the pit!");
+		console.log(getItemLabel(item) + " fell into the pit!");
 	} else if (item.isLive && itemDef.effect == "grenade") {
 		allEnemies.push({
 			name: "Grenade", hp: 1,
@@ -457,7 +462,7 @@ function spawnItem(itemType, x, y) {
 	if (hasWall)   { console.log("Invalid spawn location for item!"); return false; }
 
 	mapItems.push({x, y, itemType, id: nextItemId++});
-	console.log("Spawned " + itemTypes[itemType].name + " at " + x + ", " + y);
+	console.log("Spawned " + getItemLabel({itemType}) + " at " + x + ", " + y);
 	update();
 	return true;
 }
@@ -471,7 +476,7 @@ function giveItem(entity, itemType) {
 		for (let item of inv) {
 			if (item && item.itemType === itemType && !item.isLive) {
 				item.quantity = (item.quantity || 1) + 1;
-				console.log(entity.name + " received another " + itemDef.name);
+				console.log(entity.name + " received another " + getItemLabel({itemType}));
 				update();
 				return true;
 			}
@@ -489,7 +494,7 @@ function giveItem(entity, itemType) {
 	if (itemDef.slot === "weapon" && itemDef.maxAmmo !== undefined) newItem.currentAmmo = itemDef.maxAmmo;
 
 	inv[emptySlot] = newItem;
-	console.log(entity.name + " received " + itemDef.name);
+	console.log(entity.name + " received " + getItemLabel(newItem));
 
 	// Enemies auto-equip equipment
 	if (!isPlayerControlled(entity) && itemDef.type === "equipment") {
@@ -571,7 +576,7 @@ function pickupItem(entity, x, y) {
 			mostRecent.quantity = stack.length;
 			inv[emptySlot] = mostRecent;
 		}
-		console.log(entity.name + " picked up " + stack.length + " " + itemDef.name + (stack.length > 1 ? "s" : ""));
+		console.log(entity.name + " picked up " + getItemLabel(Object.assign({}, mostRecent, {quantity: stack.length})));
 		for (let i = 0; i < stack.length; i++) {
 			const idx = mapItems.findIndex(item => item.x === x && item.y === y && item.itemType === mostRecent.itemType);
 			if (idx >= 0) mapItems.splice(idx, 1);
@@ -585,7 +590,7 @@ function pickupItem(entity, x, y) {
 		mostRecent.currentAmmo = itemDef.maxAmmo;
 	}
 	inv[emptySlot] = mostRecent;
-	console.log(entity.name + " picked up " + itemDef.name);
+	console.log(entity.name + " picked up " + getItemLabel(mostRecent));
 	mapItems.splice(mapItems.indexOf(mostRecent), 1);
 	return true;
 }
@@ -613,7 +618,6 @@ function unequipItem(entity, slot) {
 	const itemDef      = getItemDef(equippedItem);
 	applyEquipmentEffects(entity, itemDef, false);
 	entity.equipment[slot] = null;
-	//console.log(entity.name + " unequipped " + itemDef.name);
 	if (slot === 'weapon' && isPlayerControlled(entity)) exitSpecialMode(false);
 	return true;
 }
@@ -630,7 +634,7 @@ function equipItem(entity, inventoryIndex) {
 	if (entity.equipment[itemDef.slot]) unequipItem(entity, itemDef.slot);
 	entity.equipment[itemDef.slot] = item;
 	applyEquipmentEffects(entity, itemDef, true);
-	console.log(entity.name + " equipped " + itemDef.name);
+	console.log(entity.name + " equipped " + getItemLabel(item));
 	window.throwingGrenadeIndex = undefined;
 	if (itemDef.slot === 'weapon' && isPlayerControlled(entity)) exitSpecialMode(false);
 	return true;
@@ -645,6 +649,7 @@ function useItem(entity, inventoryIndex) {
 	if (!itemDef) return false;
 
 	if (itemDef.type === "consumable") {
+		if (edit.checked) return false;
 		const consume = () => {
 			if (item.quantity > 1) item.quantity--;
 			else inv[inventoryIndex] = null;
@@ -659,7 +664,7 @@ function useItem(entity, inventoryIndex) {
 			const before = entity.hp;
 			entity.hp = Math.min(entity.maxHp || Infinity, entity.hp += itemDef.value);
 			const delta = entity.hp - before;
-			console.log(entity.name + " heals for " + delta + "HP!");
+			console.log(entity.name + " heals for " + delta + " HP!");
 		
 			consume(); // uses item
 		} else if (itemDef.effect === "speed") {
@@ -676,12 +681,7 @@ function useItem(entity, inventoryIndex) {
 				}
 				console.log(entity.name + " pulled the pin! Better throw it!");
 			}
-			if (item.isLive) {
-				window.throwingGrenadeIndex = liveIdx;
-				window.lastUsedAction = action.value;
-				action.value = "attack";
-				console.log("Select target to throw grenade (range: " + entity.throw_range + ")");
-			}
+			if (item.isLive) startThrow(entity, liveIdx);
 			update();
 			return true;
 		} else if (itemDef.effect === "key") {
@@ -692,8 +692,10 @@ function useItem(entity, inventoryIndex) {
 		if (specialMode === 'peek') { exitSpecialMode(); return true; }
 	} else if (itemDef.type === "equipment") {
 		// Toggle equip/unequip
-		if (isItemEquipped(entity, item)) unequipItem(entity, itemDef.slot);
-		else equipItem(entity, inventoryIndex);
+		if (isItemEquipped(entity, item)) {
+			unequipItem(entity, itemDef.slot);
+			console.log(entity.name + " unequipped " + getItemLabel(item));
+		} else equipItem(entity, inventoryIndex);
 	}
 
 	update();
@@ -711,7 +713,7 @@ function dropInventoryItemAtSlot(entity, slotIdx) {
 	if (isItemEquipped(entity, item)) unequipItem(entity, itemDef.slot);
 
 	if (wallAt(entity.x, entity.y)?.type === 'pit') {
-		console.log(itemDef.name + " fell into the pit!");
+		console.log(getItemLabel(item) + " fell into the pit!");
 	} else if (item.isLive && itemDef.effect === "grenade") {
 		const grenadeEntity = {
 			name: "Grenade", hp: 1,
@@ -722,13 +724,13 @@ function dropInventoryItemAtSlot(entity, slotIdx) {
 			inventory: [], traits: ['explode', 'active', ...itemDef.traits]
 		};
 		allEnemies.push(grenadeEntity);
-		console.log(entity.name + " dropped a LIVE grenade with " + item.turnsRemaining + " turns remaining!");
+		console.log(entity.name + " dropped " + getItemLabel(item));
 	} else {
 		const quantity = item.quantity || 1;
 		item.x = entity.x;
 		item.y = entity.y;
 		for (let i = 0; i < quantity; i++) mapItems.push(item);
-		console.log(entity.name + " dropped " + (quantity > 1 ? quantity + " " : "") + itemDef.name + (quantity > 1 ? "s" : ""));
+		console.log(entity.name + " dropped " + getItemLabel(item));
 	}
 	inv[slotIdx] = null;
 	// cancels throw mode on drop

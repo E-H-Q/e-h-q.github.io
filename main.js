@@ -78,15 +78,7 @@ var entityTraits = {
 	canBreach:  { name: "Breach",     description: "Attacks damage walls. Shoot through 1 tile." },
 	canDestroy: { name: "Destroy",    description: "Attacks destroy walls. Shoot through 1 tile." },
 	stun: 		{ name: "Stun",    	  description: "Causes hit target to lose their next turn." },
-	fireDef:    { name: "Fire Defense", description: "Immune to fire damage" },
-	dashAttack: { name: "Dash Attack",description: "(Ability) Dash through enemies" },
-	magDump:   { name: "Mag Dump",    description: "(Ability) Fire remaining ammo" },
-	charm:     { name: "Charm",       description: "(Ability) Charms enemy on hit for " + charmDuration + " turns" },
-	donor:     { name: "Donor",       description: "(Ability) Donate 5HP to adjacent ally" },
-	shield:     { name: "Shield",     description: "(Ability) Temporary cover for 1 round" },
-	detonate:   { name: "Detonate",   description: "(Ability) Set off a grenade in sight" },
-	phase:      { name: "Phase",      description: "(Ability) Phase through 1 wall" },
-	peek:       { name: "Peek",       description: "(Ability) Steps around cover, shoots & returns" }
+	fireDef:    { name: "Fire Defense", description: "Immune to fire damage" }
 };
 
 function moveEntityList(from, to, e) {
@@ -196,9 +188,9 @@ var abilityTypes = {
 		type: "offensive",
 		ap: 1,
 		aimStyle: "standard",
-		description: "Slash through enemies.",
+		description: "Dash through enemies, slashing them.",
 		canUse: function(entity) {
-			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " action points";
+			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " AP";
 			const w = getItemDef(entity.equipment?.weapon);
 			if (!w || w.aimStyle !== "melee") return "Must equip melee weapon";
 			return null;
@@ -230,7 +222,7 @@ var abilityTypes = {
 		ap: 1,
 		description: "Shoot all remaining ammo in weapon.",
 		canUse: function(entity) {
-			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " action points";
+			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " AP";
 			const weapon = entity.equipment?.weapon;
 
 			const w = getItemDef(weapon);
@@ -253,11 +245,11 @@ var abilityTypes = {
 		type: "defensive",
 		ap: 1,
 		aimStyle: "standard",
-		description: "Give " + donorAmount + "HP to an adjacent ally.",
+		description: "Give " + donorAmount + " HP to an adjacent ally.",
 		canUse: function(entity) {
 			if (entity.hp <= donorAmount) return "Requires more than " + donorAmount + " HP";
 			if (!entities.some(e => canDonateTo(entity, e) && calc.distance(entity.x, e.x, entity.y, e.y) === 1))
-				return "No valid targets.";
+				return "No valid targets";
 			return null;
 		},
 		validate: function(entity, x, y) {
@@ -275,9 +267,9 @@ var abilityTypes = {
 		type: "defensive",
 		ap: 1,
 		aimStyle: "standard",
-		description: "Temporary shield, destroyed be explosions.",
+		description: "Cover for 1 round, destroyed by explosions.",
 		canUse: function(entity) {
-			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " action points";
+			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " AP";
 			return null;
 		},
 		validate: function(entity, x, y) {
@@ -323,7 +315,7 @@ var abilityTypes = {
 		description: "Charm an enemy on hit. Lasts " + charmDuration + " turns.",
 		canUse: function(entity) {
 			const w = getItemDef(entity.equipment?.weapon);
-			if (!w || w.aimStyle !== "direct") return "Requires a Direct aim weapon";
+			if (!w || w.aimStyle !== "direct") return "Requires a weapon with attack type: direct";
 			return null;
 		},
 		execute: function(entity, x, y) {
@@ -347,7 +339,7 @@ var abilityTypes = {
 				.filter(t => this.validate(entity, t.x, t.y));
 		},
 		canUse: function(entity) {
-			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " action points";
+			if (currentEntityTurnsRemaining < this.ap) return "Requires " + this.ap + " AP";
 			if (!this.targets(entity).length) return "No wall to phase through";
 			return null;
 		},
@@ -369,7 +361,11 @@ var abilityTypes = {
 	}
 };
 
-for (const k in abilityTypes) abilityTypes[k].description += " Costs " + abilityTypes[k].ap + "AP";
+for (const k in abilityTypes) {
+	const a = abilityTypes[k];
+	a.description += " Costs " + a.ap + " AP.";
+	entityTraits[k] = { name: a.name, description: "(Ability) " + a.description };
+}
 
 // Deducts an ability's AP cost from the acting entity's remaining actions.
 function spendAP(key) {
