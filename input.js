@@ -784,10 +784,6 @@ var input = {
             }
         }
 
-        if (event.keyCode === 80) {
-            activatePeekMode();
-        }
-
         if (event.keyCode === 65) {
             if (currentEntityIndex >= 0 && isPlayerControlled(entities[currentEntityIndex]) &&
                 !specialMode &&
@@ -999,16 +995,8 @@ var input = {
             case "move":
                 const validClick = valid.find(v => v.x === click_pos.x && v.y === click_pos.y);
                 if (validClick) {
-                    if (specialMode === 'peek' && peekStep === 1) {
-                        specialModeEntity.x = click_pos.x;
-                        specialModeEntity.y = click_pos.y;
-                        specialModeEntity.range = savedPlayerRange;
-
-                        peekStep = 2;
-                        action.value = "attack";
-                        currentEntityTurnsRemaining--;
-                        update();
-                    } else {
+                    if (specialMode === 'peek' && peekStep === 1) peekTo(click_pos);
+                    else {
                         applyPathTileEffects(activeEnt, click_pos.x, click_pos.y);
                         turns.move(activeEnt, click_pos.x, click_pos.y);
                     }
@@ -1034,16 +1022,10 @@ var input = {
                     return;
                 }
 
-                const effectiveRange = getEntityAttackRange(activeEnt);
-                const dist = calc.distance(activeEnt.x, click_pos.x, activeEnt.y, click_pos.y);
                 const canBreach = helper.hasTrait(activeEnt, 'canBreach');
                 const canDestroy = helper.hasTrait(activeEnt, 'canDestroy');
-                const hasLOS = canBreach || canDestroy
-                    ? hasBreachingLOS(activeEnt.x, activeEnt.y, click_pos.x, click_pos.y)
-                    : EntitySystem.hasLOS(activeEnt, click_pos.x, click_pos.y);
 
-
-                if (dist > effectiveRange || !hasLOS) return;
+                if (!EntitySystem.canAttack(activeEnt, click_pos)) return;
 
                 if (specialMode === 'donor') {
                     executeAbility('donor', activeEnt, click_pos.x, click_pos.y);
@@ -1078,23 +1060,8 @@ var input = {
                     return;
                 }
 
-                if (specialMode === 'peek' && peekStep === 2) {
-                    if (EntitySystem.attack(specialModeEntity, click_pos.x, click_pos.y)) {
-                        specialModeEntity.x = peekStartX;
-                        specialModeEntity.y = peekStartY;
-                        helper.tileEffects(specialModeEntity);
-                        currentEntityTurnsRemaining--;
-                    }
-                    update();
-                } else {
-                    if (EntitySystem.attack(activeEnt, click_pos.x, click_pos.y)) {
-                        helper.tileEffects(activeEnt);
-                        currentEntityTurnsRemaining--;
-                        const newExplosion = EntitySystem._explosionPending || EntitySystem._explosionQueue.length > 0;
-                        if (newExplosion) return;
-                    }
-                    update();
-                }
+                if (turns.attack(activeEnt, click_pos.x, click_pos.y) && (EntitySystem._explosionPending || EntitySystem._explosionQueue.length > 0)) return;
+                update();
                 break;
 
             default:

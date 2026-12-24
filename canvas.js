@@ -110,8 +110,8 @@ function abilityAtBarSlot(entity, slot) {
 	return entity.abilityOrder[slot] || null;
 }
 
-// Trait sprites from traits.png, 32x32 sprites on a 7x4 grid. Row 3 = abilities.
-const TRAIT_GRID_COLS = 7;
+// Trait sprites from traits.png, 32x32 sprites on a 8x4 grid. Row 3 = abilities.
+const TRAIT_GRID_COLS = 8;
 const TRAIT_GRID_ROWS = 4;
 // Overlays on traits.png, drawn over trait icons. Not part of the trait grid.
 const TRAIT_OVERLAY_MAP = {
@@ -140,7 +140,8 @@ const TRAIT_SPRITE_MAP = {
 	donor:      { row: 3, col: 3 },
 	shield:     { row: 3, col: 4 },
 	detonate:   { row: 3, col: 5 },
-	phase:      { row: 3, col: 6 }
+	phase:      { row: 3, col: 6 },
+	peek:       { row: 3, col: 7 }
 };
 
 const ENTITY_ONLY_TRAITS = ['player', 'charmed', 'active'];
@@ -634,11 +635,11 @@ var canvas = {
 	},
 
 	drawOnionskin: () => {
-		if (specialMode === 'peek' && peekStep > 0) {
+		if (specialMode === 'peek' && specialModeEntity && peekStep > 0) {
 			ctx.fillStyle = "rgba(0, 0, 255, 0.2)";
 			fillTile(peekStartX, peekStartY);
 			ctx.globalAlpha = 0.3;
-			drawSprite('entities', ENTITY_SPRITE_MAP.player, toScreenX(peekStartX), toScreenY(peekStartY));
+			drawSprite('entities', ENTITY_SPRITE_MAP[entitySpriteId(specialModeEntity)], toScreenX(peekStartX), toScreenY(peekStartY));
 			ctx.globalAlpha = 1.0;
 		}
 	},

@@ -85,7 +85,8 @@ var entityTraits = {
 	donor:     { name: "Donor",       description: "(Ability) Donate 5HP to adjacent ally" },
 	shield:     { name: "Shield",     description: "(Ability) Temporary cover for 1 round" },
 	detonate:   { name: "Detonate",   description: "(Ability) Set off a grenade in sight" },
-	phase:      { name: "Phase",      description: "(Ability) Phase through 1 wall" }
+	phase:      { name: "Phase",      description: "(Ability) Phase through 1 wall" },
+	peek:       { name: "Peek",       description: "(Ability) Steps around cover, shoots & returns" }
 };
 
 function moveEntityList(from, to, e) {
@@ -361,6 +362,10 @@ var abilityTypes = {
 			entity.y = y;
 			console.log(entity.name + " phased through a wall!");
 		}
+	},
+	peek: {
+		name: "Peek", type: "default", ap: 2, description: "Step around cover, shoot & return.",
+		canUse: entity => helper.hasTrait(entity, 'peek') ? abilityTypes.shield.canUse.call(abilityTypes.peek, entity) : "Requires Peek"
 	}
 };
 

@@ -162,25 +162,12 @@ function updateMapSize() {
 	}
 }
 
-function updatePeekButton() {
-	const peekButton = document.getElementById('peek-button');
-	const isActiveTurn = currentEntityIndex >= 0 && isPlayerControlled(entities[currentEntityIndex]);
-	const has2Turns = currentEntityTurnsRemaining >= 2;
-
-	if (isActiveTurn && has2Turns && !specialMode) {
-		peekButton.classList.add('active');
-		peekButton.disabled = false;
-	} else {
-		peekButton.classList.remove('active');
-		peekButton.disabled = true;
-	}
-}
-
 // General activation for all special modes: 'peek', 'dashAttack', 'magDump'.
 function useSpecialMode(entity, mode) {
 	if (specialMode) return;
 	if (mode === 'peek') {
-		if (currentEntityIndex < 0 || !isPlayerControlled(entities[currentEntityIndex]) || currentEntityTurnsRemaining < 2) return;
+		if (entities[currentEntityIndex] !== entity || abilityTypes.peek.canUse(entity)) return;
+		console.log(entity.name + " used peek!");
 		peekStep = 1;
 		peekStartX = entity.x;
 		peekStartY = entity.y;
@@ -204,8 +191,12 @@ function useSpecialMode(entity, mode) {
 	update();
 }
 
-function activatePeekMode() {
-	useSpecialMode(getActivePlayerEntity(), 'peek');
+function peekTo(tile) {
+	Object.assign(specialModeEntity, {x: tile.x, y: tile.y, range: savedPlayerRange});
+	peekStep = 2;
+	action.value = "attack";
+	currentEntityTurnsRemaining--;
+	update();
 }
 
 // Exits whichever special mode is active. Pass false to leave peek mode running.
@@ -215,7 +206,7 @@ function exitSpecialMode(includePeek = true) {
 		if (peekStep === 1 && specialModeEntity) specialModeEntity.range = savedPlayerRange;
 		peekStep = 1;
 		action.value = "move";
-		console.log("Exited peek mode.");
+		console.log(specialModeEntity.name + " ended peek");
 	} else {
 		action.value = window.lastUsedAction || "move";
 		console.log("Exited " + abilityTypes[specialMode].name + " mode.");
@@ -399,7 +390,6 @@ function update() {
 	canvas.editModeText(); // always the top layer
 
 	updateTurnOrder();
-	updatePeekButton();
 
 	if (isPlayerControlled(currentEntity)) {
 		const sel = document.getElementById('player_select');

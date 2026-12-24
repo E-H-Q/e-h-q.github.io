@@ -128,16 +128,7 @@ var turns = {
             } else {
                 this._playerTurnEndReady = false;
 
-                if (specialMode === 'peek' && specialModeEntity === previousEntity) {
-                    specialModeEntity.x = peekStartX;
-                    specialModeEntity.y = peekStartY;
-                    specialMode = null;
-                    specialModeEntity = null;
-                    peekStep = 1;
-                    action.disabled = false;
-                    action.value = "move";
-                    console.log("Exited peek mode.");
-                }
+                if (specialMode === 'peek') this.endPeek();
 
                 // Apply fire/water effects from the tile the entity is currently standing on
                 helper.tileEffects(previousEntity);
@@ -265,7 +256,7 @@ var turns = {
             const dist = calc.distance(currentEntity.x, target.x, currentEntity.y, target.y);
             const effectiveRange = getEntityAttackRange(currentEntity);
             const canSeeTarget = EntitySystem.hasLOS(currentEntity, target.x, target.y);
-            const willAttack = canSeeTarget && dist <= effectiveRange;
+            const willAttack = EntitySystem.canAttack(currentEntity, target);
             const aggressive = canSeeTarget && helper.hasTrait(currentEntity, 'aggressive');
             const canAbility = k => aggressive && helper.hasTrait(currentEntity, k) && !abilityTypes[k].canUse(currentEntity);
             const dash = {x: target.x * 2 - currentEntity.x, y: target.y * 2 - currentEntity.y};
@@ -599,8 +590,10 @@ var turns = {
     },
 
     pickTarget: function(entity) {
-        const playerEntities = entities.filter(e => isPlayerControlled(e) && e.hp > 0);
+        let playerEntities = entities.filter(e => isPlayerControlled(e) && e.hp > 0);
         if (playerEntities.length === 0) return null;
+        const visible = specialMode === 'peek' ? playerEntities.filter(e => EntitySystem.hasLOS(entity, e.x, e.y) && EntitySystem.canAttack(entity, e)) : [];
+        if (visible.length) playerEntities = visible;
 
         const closest = playerEntities.reduce((best, e) =>
             calc.distance(entity.x, e.x, entity.y, e.y) < calc.distance(entity.x, best.x, entity.y, best.y) ? e : best
@@ -706,6 +699,11 @@ var turns = {
 
         this.decideWeapon(entity, dist);
         effectiveRange = getEntityAttackRange(entity);
+
+        if (specialMode === 'peek') {
+            if (!canSeeTarget || !EntitySystem.canAttack(entity, target) || !this.attack(entity, target.x, target.y)) exitSpecialMode();
+            return;
+        }
 
         if ((canSeeTarget || entity.seenX !== 0 || entity.seenY !== 0) &&
             this.tryUseAbility(entity, ['donor', 'charm'], target, canSeeTarget, dist)) return;
@@ -835,6 +833,19 @@ var turns = {
                 this.enemyMoveToward(entity, target.x, target.y, [], !helper.hasTrait(entity, 'default'));
             }
         } else {
+            if ((entity.seenX || entity.seenY) && hasAmmo(entity)) {
+                if (EntitySystem.canAttack(entity, target) && this.attack(entity, target.x, target.y)) return;
+                const tile = helper.hasTrait(entity, 'defensive') && !abilityTypes.peek.canUse(entity) &&
+                    !EntitySystem.hasLOS(entity, entity.seenX, entity.seenY) &&
+                    EntitySystem.calculateMovement({...entity, range: Math.floor(entity.range / 2)}).find(t =>
+                        calc.distance(t.x, entity.seenX, t.y, entity.seenY) <= effectiveRange &&
+                        EntitySystem.hasLOS(t, entity.seenX, entity.seenY));
+                if (tile) {
+                    useSpecialMode(entity, 'peek');
+                    return peekTo(tile);
+                }
+            }
+
             const weaponToReload = this.findWeaponToReload(entity);
             if (weaponToReload === -2) {
                 if (reloadWeapon(entity)) { currentEntityTurnsRemaining--; return; }
@@ -1120,8 +1131,17 @@ var turns = {
         }
     },
 
-    attack: function(target, entity) {
-        EntitySystem.attack(entity, target);
+    endPeek: function() {
+        Object.assign(specialModeEntity, {x: peekStartX, y: peekStartY});
+        specialMode = specialModeEntity = null;
+        action.disabled = false;
+    },
+
+    attack: function(entity, x, y) {
+        if (!EntitySystem.attack(entity, x, y)) return false;
+        if (specialMode === 'peek') this.endPeek();
+        helper.tileEffects(entity);
         currentEntityTurnsRemaining--;
+        return true;
     }
 };

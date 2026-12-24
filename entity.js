@@ -95,8 +95,10 @@ const EntitySystem = {
 	},
 
 	canAttack: function(entity, target) {
-		return calc.distance(entity.x, target.x, entity.y, target.y) <= entity.attack_range &&
-			this.hasLOS(entity, target.x, target.y);
+		if (!isPlayerControlled(entity) && line(entity, target).map(t => wallAt(t.x, t.y)).some(w => w?.type === 'shield' && w.damaged && !isPlayerControlled(w.owner))) return false;
+		return calc.distance(entity.x, target.x, entity.y, target.y) <= getEntityAttackRange(entity) &&
+			(helper.hasTrait(entity, 'canBreach') || helper.hasTrait(entity, 'canDestroy') ?
+				hasBreachingLOS(entity.x, entity.y, target.x, target.y) : this.hasLOS(entity, target.x, target.y));
 	},
 
 	attack: function(attacker, targetX, targetY) {
